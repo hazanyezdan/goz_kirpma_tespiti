@@ -1,0 +1,7 @@
+tür,neden,adet,oran_%
+FP (yanlış alarm),Aşağı bakma,24,43.6
+FP (yanlış alarm),Gülümseme,24,43.6
+FP (yanlış alarm),Diğer,7,12.7
+FN (kaçırılan),EAR eşiğe inmedi,16,64.0
+FN (kaçırılan),Diğer (eşleştirme),5,20.0
+FN (kaçırılan),N kareden kısa,4,16.0
