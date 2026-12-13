@@ -1,7 +1,6 @@
 # Otomatik Göz Kırpma Tespiti
 
-Görüntü İşleme dersi projesi — **1. adım: algılama çekirdeği + veri seti + değerlendirme.**
-(Streamlit arayüzü bir sonraki adımda eklenecek.)
+Görüntü İşleme dersi projesi — algılama çekirdeği, veri seti ile değerlendirme ve Streamlit arayüzü.
 
 Bir video ya da webcam görüntüsünde göz kırpmalarını otomatik tespit eder; kırpma sayısını,
 dakikadaki kırpma hızını, kırpma sürelerini ölçer ve uzun kapanmalar (>0.4 s) için uyarı verir.
@@ -111,6 +110,58 @@ python scripts/convert_labels.py     # data/labels/*.csv
 
 ## 3. Kullanım
 
+### 3.1 Arayüz (Streamlit)
+
+```bash
+streamlit run app.py          # tarayıcıda http://localhost:8501 açılır
+```
+
+| Sekme | İçerik |
+|---|---|
+| 📷 **Canlı Kamera** | Tarayıcı kamerası (WebRTC). Göz noktaları ve kontur (açık: yeşil, kapalı: kırmızı), toplam kırpma, kırpma/dk, son kırpma süresi, kalibrasyon durumu, son 10 sn'lik canlı EAR grafiği ve eşik çizgisi, uzun kapanmada **yorgunluk uyarısı** |
+| 🎞️ **Video Analizi** | Video yükle (ya da Eyeblink8 örneği seç) → ilerleme çubuğu → kırpma tablosu, yakınlaştırılabilir EAR-zaman grafiği (tespitler ve etiketler işaretli), işaretli çıktı video, CSV/video indirme. Etiket CSV'si verilirse precision/recall/F1 |
+| 📊 **Sonuçlar** | `results/` içindeki değerlendirme: EAR vs Haar, LOVO çapraz doğrulama, eşik taraması, kalibrasyon duyarlılığı, EAR-zaman grafikleri |
+| 📐 **Yöntem** | EAR formülü, göz noktası şeması, gerçek görüntüde noktalar, durum makinesi diyagramı, Haar baseline (sunum için) |
+
+**Kenar çubuğu:** yöntem (EAR / Haar), eşik modu (kalibrasyon / sabit), eşik oranı, kalibrasyon
+süresi, sabit eşik, N, uzun kapanma süresi, kamera kaynağı, *Kalibrasyonu yeniden başlat*,
+*Sayacı sıfırla*. Ayarlar hem canlı kamerada hem video analizinde geçerlidir.
+
+**Notlar**
+- Algılama mantığı arayüzde tekrar yazılmadı. Canlı kamera ve video analizi
+  `blink.pipeline.BlinkPipeline` / `analyze_video` kullanır; komut satırı scriptleriyle aynı koddur.
+- Tarayıcı kamerası yalnızca `localhost` ya da HTTPS üzerinden açılır (tarayıcı güvenlik kuralı).
+  Uygulama başka bir makinede çalışıyorsa bağlantı için STUN sunucusu kullanılır (varsayılan:
+  Google STUN; `BLINK_STUN=""` ile kapatılır, `BLINK_STUN="stun:..."` ile değiştirilir).
+- WebRTC bağlanamazsa kenar çubuğundan **Sunucu kamerası (OpenCV)** seçilebilir. Bu yedek yol,
+  uygulamanın çalıştığı bilgisayarın kamerasını OpenCV döngüsü + `st.image` ile gösterir.
+- Kamera yoksa, izin verilmezse ya da yüz bulunamazsa uygulama çökmez; açıklayıcı mesaj gösterir.
+
+#### Ekran görüntüleri
+
+**Canlı Kamera** (sahte kamera olarak Eyeblink8 videosu verilerek alındı):
+
+![Canlı kamera](docs/screenshots/1_canli_kamera.png)
+
+Yorgunluk uyarısı anı. Burada kişi **gülümsüyor** ve gözleri kısılıyor; EAR eşiğin altına indiği
+için uyarı tetikleniyor. Bu, Bölüm 5'teki "yüz ifadesi" kısıtının canlı bir örneğidir:
+
+![Yorgunluk uyarısı](docs/screenshots/1b_yorgunluk_uyarisi.png)
+
+**Video Analizi** (Eyeblink8 eb8_09, etiketlerle karşılaştırma: F1 0.976):
+
+![Video analizi](docs/screenshots/2_video_analizi.png)
+
+**Sonuçlar:**
+
+![Sonuçlar](docs/screenshots/3_sonuclar.png)
+
+**Yöntem:**
+
+![Yöntem](docs/screenshots/4_yontem.png)
+
+### 3.2 Komut satırı
+
 ```bash
 # Webcam (q: çıkış, r: sıfırla). İlk 3 s kameraya normal bakın.
 python scripts/run_webcam.py
@@ -118,12 +169,16 @@ python scripts/run_webcam.py --camera 1 --consec-frames 3 --threshold-ratio 0.7
 
 # Video dosyası -> results/videos/<ad>/{blinks.csv, frame_ear.csv, summary.txt, annotated.mp4}
 python scripts/run_video.py data/eyeblink8/1/26122013_223310_cam.avi --save-video
+python scripts/run_video.py video.mp4 --method Haar          # baseline ile
 
 # Tüm veri setinde değerlendirme -> results/
 python scripts/evaluate.py --workers 4
 
 # Göz indekslerini doğrulama -> results/index_check/
 python scripts/verify_eye_indices.py
+
+# Yöntem şeması görseli -> assets/eye_schema.png
+python scripts/make_method_figures.py
 
 # Testler
 pytest -q
@@ -137,7 +192,8 @@ Tam liste: `python scripts/run_video.py -h`.
 **Çıktı formatları**
 
 - `blinks.csv`: `blink_id, start_frame, end_frame, start_time, end_time, duration, long_closure`
-- `frame_ear.csv`: `frame, time, face_found, ear_left, ear_right, ear, threshold, state`
+- `frame_ear.csv`: `frame, time, face_found, ear_left, ear_right, ear, signal, state, threshold`
+  (`signal`: seçilen yöntemin sinyali; EAR ya da Haar skoru)
 - Etiket CSV'si (`data/labels/<video>.csv`): `blink_id, start_frame, end_frame, full_closure`
 
 ## 4. Veri seti ve sonuçlar
@@ -254,8 +310,11 @@ Tüm sayılar: `results/results.md`, `results/eval_grid.csv`, `results/lovo_cv.c
   kırpmaları kaçırabilir (`--consec-frames 1` deneyin).
 - **Veri seti küçük:** 4 kişi, ev ortamı, çoğunlukla gözlüksüz. Farklı ışık, gözlük ve
   etnik köken için genelleme ölçülmedi.
-- **Webcam scripti** bu ortamda (kamerasız sunucu) çalıştırılamadı. Aynı işleme kodu
-  `run_video.py` ile videolarda doğrulandı.
+- **Gerçek kamera ile test:** geliştirme ortamında fiziksel kamera yoktu. Arayüzün canlı sekmesi
+  Chromium'un sahte kamerasına Eyeblink8 videosu verilerek uçtan uca test edildi (WebRTC, ~31 fps).
+  `scripts/run_webcam.py` (OpenCV penceresi) gerçek kamerayla denenmedi.
+- **Canlı panel gecikmesi:** metrikler ~4 kez/sn güncellenir; video karesi ile yan panel arasında
+  birkaç karelik fark olabilir.
 - Etiketler bir kırpmayı kapanmanın başından açılmanın sonuna kadar işaretliyor (~7–9 kare);
   dedektör yalnızca eşik altı kareleri veriyor. Bu yüzden eşleştirme aralık çakışması + tolerans
   ile yapılıyor, süre karşılaştırması yapılmıyor.
@@ -272,10 +331,14 @@ src/blink/
   detector.py       OPEN/CLOSING/CLOSED durum makinesi + metrikler
   baseline_haar.py  Haar Cascade karşılaştırma yöntemi
   metrics.py        toleranslı birebir eşleştirme, P/R/F1
-  video.py          ortak işleme hattı ve ekran çizimi
+  video.py          kare işleme, H.264 video yazımı, ekran çizimi
+  pipeline.py       BlinkPipeline (canlı) + analyze_video (dosya); arayüz ve scriptler ortak kullanır
+app.py              Streamlit arayüzü (4 sekme)
 scripts/
   download_model.py, download_dataset.py, convert_labels.py,
-  run_webcam.py, run_video.py, evaluate.py, verify_eye_indices.py
+  run_webcam.py, run_video.py, evaluate.py, verify_eye_indices.py, make_method_figures.py
+assets/             yöntem şeması görseli
+docs/screenshots/   arayüz ekran görüntüleri
 tests/              pytest (EAR, durum makinesi, kalibrasyon, eşleştirme)
 data/               veri seti (git'e eklenmez)
 results/            değerlendirme tabloları ve grafikler
