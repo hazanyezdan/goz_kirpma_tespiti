@@ -92,15 +92,10 @@ def sidebar() -> Settings:
     mirror = sb.checkbox("Görüntüyü aynala", value=True)
     expr_filter = sb.toggle(
         "😊 İfade filtresi (gülümseme / aşağı bakma)", value=False, disabled=(method == "Haar"),
-        help="Açıkken, göz kapalı göründüğü sırada gülümseme ya da aşağı bakış algılanırsa kırpma "
-             "sayılmaz ve yorgunluk uyarısı verilmez. Eyeblink8'de yanlış alarmların çoğu bu iki "
-             "durumdan geliyordu. Bedeli: gülümserken yapılan gerçek kırpmalar da sayılmaz. "
-             "Yalnızca canlı kamerada çalışır; Haar yönteminde kullanılamaz.")
-    if sb.button("🔄 Kalibrasyonu yeniden başlat", width="stretch"):
-        st.session_state["live_cmd"] = "recalibrate"
-    if sb.button("0️⃣ Sayacı sıfırla", width="stretch"):
-        st.session_state["live_cmd"] = "reset"
-    sb.caption("Ayar değişince canlı dedektör yeniden kurulur (sayaç sıfırlanır).")
+        help="Açıkken, göz kapanmadan hemen önce gülümseme ya da aşağı bakış varsa ve göz tam "
+             "kapanmadıysa kırpma sayılmaz, yorgunluk uyarısı verilmez. Eyeblink8'de yanlış "
+             "alarmları 55'ten 29'a indirip 383 gerçek kırpmanın 4'ünü kaçırıyor. Yalnızca canlı "
+             "kamerada çalışır; Haar yönteminde kullanılamaz.")
     return Settings(method, cfg, mirror, "webrtc" if source.startswith("Tarayıcı") else "opencv",
                     expr_filter)
 
@@ -342,7 +337,15 @@ def blink_counter_html(n: int, flash: bool, bpm: str) -> str:
 
 def render_live_panel(snap: LiveSnapshot, ph: dict) -> None:
     """Metrikleri, uyarıları ve grafiği yer tutuculara çizer."""
-    alert = ph["alert"].container()
+    alert = ph["alert"]
+    # İlerleme çubuğu ayrı yer tutucuda: tek bir container'a farklı sayıda öğe yazmak,
+    # canlı döngüde eski öğelerin ekranda kalmasına yol açıyor.
+    prog = ph.get("progress")
+    if prog is not None:
+        if snap.running and snap.calibrating and snap.face and not snap.error:
+            prog.progress(min(1.0, snap.calib_progress))
+        else:
+            prog.empty()
     if snap.error:
         alert.error(f"İşleme hatası: {snap.error}")
     elif not snap.running:
@@ -354,7 +357,6 @@ def render_live_panel(snap: LiveSnapshot, ph: dict) -> None:
     elif snap.calibrating:
         alert.info(f"👀 **Kameraya bakın, {max(1, math.ceil(snap.calib_remaining))} sn** — "
                    "kalibrasyon: gözleriniz açık, normal bakın.")
-        alert.progress(min(1.0, snap.calib_progress))
     elif snap.since_suppressed < 1.5:
         alert.warning(f"😊 İfade filtresi: **{snap.suppressed_reason}** algılandı, kırpma sayılmadı.")
     else:
@@ -377,6 +379,15 @@ def render_live_panel(snap: LiveSnapshot, ph: dict) -> None:
 
 
 CAMERA_HELP = """
+**Kamera kutusunun üstünde kırmızı (İngilizce) bir hata mı var?** Tarayıcının verdiği hata adı:
+
+| Hata | Anlamı | Çözüm |
+|---|---|---|
+| `NotAllowedError`, `Permission denied` | Kamera izni verilmedi | adım 1, 3, 4 |
+| `NotReadableError`, `Could not start video source` | Kamera başka bir uygulamada açık | adım 2 |
+| `NotFoundError`, `Requested device not found` | Kamera bulunamadı / takılı değil | kamerayı takın, *Kamera seç* |
+| `NotSupportedError`, `getUserMedia` / `undefined` | Adres güvenli değil ya da tarayıcı desteklemiyor | adım 5 |
+
 **Kamera açılmıyorsa sırayla deneyin:**
 
 1. **Tarayıcı izni:** adres çubuğundaki 🔒 / kamera simgesine tıklayın → *Kamera: İzin ver* →
@@ -418,7 +429,7 @@ def tab_live(s: Settings) -> None:
         st.error("MediaPipe modeli bulunamadı. Önce `python scripts/download_model.py` çalıştırın.")
         return
     left, right = st.columns([3, 2], gap="large")
-    ph = {"alert": right.empty(), "metrics": right.empty(), "chart": st.empty()}
+    ph = {"alert": right.empty(), "progress": right.empty(), "metrics": right.empty(), "chart": st.empty()}
 
     if s.source == "webrtc":
         try:
@@ -481,7 +492,9 @@ def tab_live(s: Settings) -> None:
                                   "edin ve aşağıdaki **Kamera açılmıyor mu?** adımlarını deneyin. "
                                   "Olmazsa kenar çubuğundan **Sunucu kamerası (OpenCV)** seçin.")
             else:
-                ph["alert"].info("Kamera kapalı. Soldaki **▶ Kamerayı başlat** butonuna basın.")
+                ph["alert"].info("Kamera kapalı. Soldaki **▶ Kamerayı başlat** butonuna basın. "
+                                 "Basınca kırmızı bir hata çıkarsa soldaki **📷 Kamera açılmıyor mu?** "
+                                 "bölümünde Türkçe açıklaması ve çözümü var.")
             return
         engine.configure(s.cfg, s.method, s.mirror, s.expr_filter)
         if cmd := st.session_state.pop("live_cmd", None):
@@ -519,6 +532,7 @@ def tab_live(s: Settings) -> None:
         frame_ph.error(f"Kamera {cam_idx} açılamadı.")
         left.markdown(OPENCV_HELP)
         render_live_panel(LiveSnapshot(), ph)
+        ph["alert"].error("Kamera açılamadı. Soldaki olası nedenlere bakın.")
         return
     engine = st.session_state.setdefault("opencv_engine", LiveEngine())
     engine.configure(s.cfg, s.method, s.mirror, s.expr_filter)
@@ -532,6 +546,7 @@ def tab_live(s: Settings) -> None:
                 # macOS'ta izin verilmemişse kamera "açılır" ama kare gelmez.
                 frame_ph.error("Kameradan görüntü alınamadı.")
                 left.markdown(OPENCV_HELP)
+                ph["alert"].error("Kameradan görüntü gelmiyor. Soldaki olası nedenlere bakın.")
                 break
             out = engine.process(img)
             frame_ph.image(out, channels="BGR", width="stretch")

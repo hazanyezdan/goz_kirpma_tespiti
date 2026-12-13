@@ -15,30 +15,47 @@ def test_scores_average_both_sides():
     assert expression_scores(None) == (0.0, 0.0)
 
 
-def test_smile_vetoes_even_if_eye_closes():
+def _episode(f, pre, during):
+    """pre: olay öncesi (smile, down) kareleri; during: olay içi (smile, down, norm_ear) kareleri."""
+    for sm, dn in pre:
+        f.update(sm, dn, None, in_episode=False)
+    for sm, dn, n in during:
+        f.update(sm, dn, n, in_episode=True)
+    return f.verdict()
+
+
+def test_smile_before_closure_is_vetoed():
     f = ExpressionFilter()
-    f.observe(0.9, 0.0, 0.2)
-    assert f.verdict() == "gulumseme"
+    assert _episode(f, [(0.9, 0.1)] * 15, [(0.95, 0.1, 0.6)] * 4) == "gulumseme"
 
 
-def test_look_down_vetoes_only_if_eye_not_really_closed():
+def test_real_blink_while_smiling_is_kept():
+    # Gülümserken gerçek kırpma: göz tam kapanır (normalize EAR 0.2) -> sayılır.
     f = ExpressionFilter()
-    for norm in (0.7, 0.55, 0.6):          # aşağı bakış: EAR yarıya iner, sıfıra inmez
-        f.observe(0.0, 0.6, norm)
-    assert f.verdict() == "asagi_bakma"
-    f.reset()
-    for norm in (0.6, 0.2, 0.7):          # gerçek kırpma: eyeLookDown yükselse de göz tam kapanır
-        f.observe(0.0, 0.5, norm)
-    assert f.verdict() is None
+    assert _episode(f, [(0.9, 0.1)] * 15, [(0.95, 0.1, 0.6), (0.95, 0.1, 0.2), (0.95, 0.1, 0.5)]) is None
 
 
-def test_normal_blink_passes_and_reset():
+def test_look_down_vetoed_but_blink_with_high_lookdown_kept():
     f = ExpressionFilter()
-    f.observe(0.1, 0.1, 0.15)
-    assert f.verdict() is None
-    f.observe(0.9, 0.0, 0.2)
-    f.reset()
-    assert f.verdict() is None and math.isinf(f.min_norm_ear)
+    # Aşağı bakış: öncesinde de eyeLookDown yüksek, göz yarı kapalı, olayda skor orta.
+    assert _episode(f, [(0.0, 0.4)] * 15, [(0.0, 0.45, 0.6)] * 6) == "asagi_bakma"
+    f.end_episode()
+    # Sığ ama gerçek kırpma: kapak inince eyeLookDown çok yükselir (≥ 0.5) -> sayılır.
+    assert _episode(f, [(0.0, 0.4)] * 15, [(0.0, 0.7, 0.5)] * 3) is None
+
+
+def test_no_expression_before_closure_passes():
+    f = ExpressionFilter()
+    # Öncesi nötr: olay sırasında gülümseme başlasa da (ör. kırpıp gülümseme) karar verilmez.
+    assert _episode(f, [(0.0, 0.1)] * 15, [(0.9, 0.1, 0.6)] * 4) is None
+
+
+def test_pre_window_skips_last_frames_and_end_episode_resets():
+    f = ExpressionFilter()
+    # Son 3 kare (kapanmanın başı) "öncesi" sayılmaz: yalnızca onlar yüksekse karar yok.
+    assert _episode(f, [(0.0, 0.0)] * 12 + [(0.9, 0.0)] * 3, [(0.9, 0.0, 0.6)] * 3) is None
+    f.end_episode()
+    assert f.verdict() is None and math.isinf(f.min_norm)
 
 
 def test_discard_updates_counts_and_ids():

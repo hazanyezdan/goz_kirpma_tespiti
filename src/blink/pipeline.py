@@ -104,10 +104,12 @@ class BlinkPipeline:
         assert self.expr is not None
         smile, down = expression_scores(info.blendshapes)
         self.expression_now = (smile, down)
-        if self.det.state != EyeState.OPEN or blinks:
+        in_episode = self.det.state != EyeState.OPEN or bool(blinks)
+        norm = None
+        if in_episode:
             open_ear = self._open_ear()
             norm = sig / open_ear if sig is not None and open_ear > 0 else None
-            self.expr.observe(smile, down, norm)
+        self.expr.update(smile, down, norm, in_episode)
         kept = []
         for b in blinks:
             reason = self.expr.verdict()
@@ -117,7 +119,7 @@ class BlinkPipeline:
                 self.det.discard(b)
                 self.suppressed.append((t, reason))
         if self.det.state == EyeState.OPEN:
-            self.expr.reset()
+            self.expr.end_episode()
         return kept
 
     @property
