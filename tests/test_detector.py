@@ -146,3 +146,32 @@ def test_short_video_finalize_calibrates():
     cfg = DetectorConfig(threshold_mode="calibrated", calib_seconds=3.0)
     seq = [O] * 20 + [C] * 3 + [O] * 10  # ~1.1 s, kalibrasyon süresinden kısa
     assert len(detect_blinks(seq, FPS, cfg)) == 1
+
+
+def _feed(det, seq, start=0):
+    for i, e in enumerate(seq, start):
+        det.update(e, i, i / FPS)
+    return start + len(seq)
+
+
+def test_reset_counts_keeps_threshold():
+    from blink.detector import BlinkDetector
+    det = BlinkDetector(DetectorConfig(calib_seconds=1.0))
+    k = _feed(det, [O] * 40 + [C] * 3 + [O] * 5)
+    thr = det.threshold
+    assert det.blink_count == 1
+    det.reset_counts()
+    assert det.blink_count == 0 and det.threshold == thr
+    _feed(det, [C] * 3 + [O] * 5, k)
+    assert det.blink_count == 1
+
+
+def test_restart_calibration_learns_new_threshold():
+    from blink.detector import BlinkDetector
+    det = BlinkDetector(DetectorConfig(calib_seconds=1.0, threshold_ratio=0.5))
+    k = _feed(det, [0.30] * 40)
+    assert det.threshold == pytest.approx(0.15)
+    det.restart_calibration()
+    assert det.calibrating
+    _feed(det, [0.20] * 40, k)
+    assert det.threshold == pytest.approx(0.10)

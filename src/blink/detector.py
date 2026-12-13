@@ -264,6 +264,27 @@ class BlinkDetector:
         self._buffer.clear()
         return out
 
+    def reset_counts(self) -> None:
+        """Kırpma sayacını ve kırpma/dk penceresini sıfırlar; eşik korunur."""
+        self.blinks.clear()
+        self._recent_ends.clear()
+        self._t_first = None
+        if self.sm is not None:
+            self.sm.blink_count = 0
+
+    def restart_calibration(self) -> None:
+        """Kalibrasyonu baştan başlatır (sabit eşik modunda etkisizdir).
+
+        Kişi değiştiğinde veya kamera açısı değiştiğinde kullanılır. Sayaç korunur;
+        yeni eşik bulunana kadar kırpma sayılmaz (tampon sonra yeniden işlenir).
+        """
+        if self.cfg.threshold_mode != "calibrated":
+            return
+        self.calibrator = Calibrator(self.cfg.calib_seconds, self.cfg.threshold_ratio,
+                                     self.cfg.calib_trim_percent)
+        self.sm = None
+        self._buffer.clear()
+
     def finalize(self) -> list[Blink]:
         """Akış bitince çağrılır: kısa videoda kalibrasyonu eldeki veriyle tamamlar.
 

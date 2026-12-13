@@ -1,0 +1,162 @@
+"""Uygulama katmanı: kare -> sinyal -> dedektör hattı ve tam video analizi.
+
+Komut satırı scriptleri (run_video.py) ve Streamlit arayüzü (app.py) aynı kodu
+kullanır; algılama mantığı tek yerde kalır.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .baseline_haar import HAAR_THRESHOLD
+from .config import DetectorConfig, LandmarkerConfig
+from .detector import Blink, BlinkDetector
+from .video import FrameInfo, FrameProcessor, H264Writer, draw_overlay, iter_video, video_fps
+
+METHODS = ("EAR", "Haar")
+
+
+def detector_config_for(method: str, cfg: DetectorConfig) -> DetectorConfig:
+    """Yönteme göre dedektör ayarı.
+
+    Haar sinyali ikili (0/0.5/1 göz) olduğu için kalibrasyon anlamsızdır;
+    sabit eşik 0.25 (= "hiç göz yok") kullanılır. N ve süre ayarları ortaktır.
+    """
+    if method == "Haar":
+        return replace(cfg, threshold_mode="fixed", fixed_threshold=HAAR_THRESHOLD)
+    if method != "EAR":
+        raise ValueError(f"Bilinmeyen yöntem: {method}")
+    return cfg
+
+
+class BlinkPipeline:
+    """Bir kare akışını (webcam ya da video) uçtan uca işler.
+
+    Son `history_s` saniyenin sinyal geçmişini de tutar (canlı grafik için).
+    """
+
+    def __init__(self, cfg: DetectorConfig | None = None, method: str = "EAR",
+                 lm_cfg: LandmarkerConfig | None = None, history_s: float = 10.0) -> None:
+        self.method = method
+        self.base_cfg = cfg or DetectorConfig()
+        # MediaPipe her iki yöntemde de çalışır: Haar modunda da göz noktaları
+        # ekranda görünsün diye. Haar yalnızca seçilince çalıştırılır (yavaş).
+        self.proc = FrameProcessor(lm_cfg, with_haar=(method == "Haar"))
+        self.det = BlinkDetector(detector_config_for(method, self.base_cfg))
+        self.history_s = history_s
+        self.history: deque[tuple[float, float, float]] = deque()  # (t, sinyal, eşik)
+        self.last_info: FrameInfo | None = None
+
+    @property
+    def signal_name(self) -> str:
+        return "EAR" if self.method == "EAR" else "Haar"
+
+    def signal_of(self, info: FrameInfo) -> float | None:
+        """Seçili yöntemin kare sinyali; yüz yoksa None."""
+        val = info.ear if self.method == "EAR" else info.haar_score
+        return None if val is None or math.isnan(val) else float(val)
+
+    def step(self, frame: np.ndarray, frame_idx: int, t: float) -> tuple[FrameInfo, list[Blink]]:
+        """Bir kareyi işler; kare bilgisini ve bu adımda tamamlanan kırpmaları döndürür."""
+        info = self.proc.process(frame, frame_idx, t)
+        sig = self.signal_of(info)
+        blinks = self.det.update(sig, frame_idx, t)
+        self.history.append((t, np.nan if sig is None else sig, self.det.threshold))
+        while self.history and self.history[0][0] < t - self.history_s:
+            self.history.popleft()
+        self.last_info = info
+        return info, blinks
+
+    def draw(self, frame: np.ndarray, info: FrameInfo) -> np.ndarray:
+        return draw_overlay(frame, info, self.det, show_haar=(self.method == "Haar"),
+                            signal=self.signal_of(info), signal_name=self.signal_name)
+
+    def close(self) -> None:
+        self.proc.close()
+
+
+@dataclass
+class VideoAnalysis:
+    """Tam video analizinin sonucu."""
+
+    blinks: pd.DataFrame   # blink_id, start_frame, end_frame, start_time, end_time, duration, long_closure
+    frames: pd.DataFrame   # frame, time, face_found, ear_left, ear_right, ear, signal, threshold, state
+    fps: float
+    threshold: float
+    open_ear: float
+    method: str
+
+    def summary(self) -> dict:
+        dur_s = len(self.frames) / self.fps if self.fps else 0.0
+        b = self.blinks
+        return {
+            "kare": len(self.frames),
+            "süre_s": dur_s,
+            "yüz_bulunan_%": 100 * self.frames.face_found.mean() if len(self.frames) else 0.0,
+            "eşik": self.threshold,
+            "açık_göz_EAR": self.open_ear,
+            "kırpma": len(b),
+            "kırpma_dk": len(b) / (dur_s / 60) if dur_s > 0 else float("nan"),
+            "ort_süre_ms": 1000 * b.duration.mean() if len(b) else float("nan"),
+            "uzun_kapanma": int(b.long_closure.sum()) if len(b) else 0,
+        }
+
+
+BLINK_COLUMNS = ["blink_id", "start_frame", "end_frame", "start_time", "end_time", "duration",
+                 "long_closure"]
+
+
+def analyze_video(video: str | Path, cfg: DetectorConfig | None = None, method: str = "EAR",
+                  out_video: str | Path | None = None,
+                  progress: Callable[[int, int], None] | None = None) -> VideoAnalysis:
+    """Bir videoyu baştan sona işler.
+
+    Args:
+        video: Girdi video yolu.
+        cfg: Dedektör ayarları.
+        method: "EAR" ya da "Haar".
+        out_video: Verilirse işaretli çıktı video (H.264 mp4) yazılır.
+        progress: progress(işlenen_kare, toplam_kare) çağrılır (ilerleme çubuğu için).
+    """
+    fps = video_fps(video)
+    import cv2
+    cap = cv2.VideoCapture(str(video))
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    cap.release()
+
+    pipe = BlinkPipeline(cfg, method)
+    writer = H264Writer(out_video, fps) if out_video else None
+    rows = []
+    try:
+        for idx, t, frame in iter_video(video):
+            info, _ = pipe.step(frame, idx, t)
+            sig = pipe.signal_of(info)
+            rows.append({
+                "frame": idx, "time": t, "face_found": info.landmarks is not None,
+                "ear_left": info.ear_left, "ear_right": info.ear_right, "ear": info.ear,
+                "signal": np.nan if sig is None else sig, "state": pipe.det.state.value,
+            })
+            if writer is not None:
+                writer.write(pipe.draw(frame, info))
+            if progress is not None and (idx % 10 == 0):
+                progress(idx + 1, max(total, idx + 1))
+        pipe.det.finalize()
+    finally:
+        pipe.close()
+        if writer is not None:
+            writer.close()
+    if progress is not None:
+        progress(len(rows), max(len(rows), 1))
+
+    frames = pd.DataFrame(rows)
+    # Kalibrasyon bitince eşik tüm karelere geriye dönük uygulanır (tampon yeniden işlendiği için).
+    frames["threshold"] = pipe.det.threshold
+    blinks = pd.DataFrame([b.to_dict() for b in pipe.det.blinks], columns=BLINK_COLUMNS)
+    return VideoAnalysis(blinks, frames, fps, pipe.det.threshold, pipe.det.open_ear, method)
