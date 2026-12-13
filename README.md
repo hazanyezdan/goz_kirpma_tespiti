@@ -91,10 +91,33 @@ kalitesinden gelir.
 
 ## 2. Kendi bilgisayarında çalıştırma
 
-Gerekenler: **Python 3.10–3.13** (3.12 önerilir), **git**, bir webcam. MediaPipe Windows, macOS
-(Intel ve Apple Silicon) ve Linux için hazır paket sunar; derleme gerekmez. Model ~3.8 MB, veri
-seti ~313 MB indirir. Veri seti yalnızca değerlendirme ve Video Analizi sekmesindeki örnekler için
-gerekir; **webcam ile denemek için sadece model yeter.**
+Gerekenler: **Python 3.10–3.13** (3.12 önerilir), bir webcam. MediaPipe Windows, macOS
+(Intel ve Apple Silicon) ve Linux için hazır paket sunar; derleme gerekmez. **Intel Mac'te Python
+3.10–3.12 gerekir** (MediaPipe'ın Intel Mac paketi Python 3.13'ü desteklemiyor). Veri seti yalnızca
+değerlendirme ve Video Analizi sekmesindeki örnekler için gerekir; **webcam ile denemek için sadece
+model yeter.**
+
+### 2.0 Tek komutla açma (önerilen)
+
+Projeyi indirin (`git clone https://github.com/hazanyezdan/goz_kirpma_tespiti.git` ya da GitHub'da
+*Code → Download ZIP* → zip'i açın), sonra proje klasöründe:
+
+| Sistem | Komut |
+|---|---|
+| **Windows** | `run.bat` dosyasına çift tıklayın (ya da PowerShell'de `.\run.bat`) |
+| **macOS / Linux** | Terminal'de `./run.sh` (ya da `bash run.sh`) |
+
+Script sırayla: uygun Python'u bulur (3.12 öncelikli) → `.venv` sanal ortamını kurar → paketleri
+yükler → MediaPipe modelini indirir → uygulamayı başlatır ve tarayıcıda **http://localhost:8501**
+adresini açar. İlk çalıştırma birkaç dakika sürer; sonrakiler birkaç saniyede açılır. Kapatmak için
+terminal penceresinde `Ctrl+C` (Windows'ta pencereyi kapatmak da yeter).
+
+- Python yoksa: https://www.python.org/downloads/ → Python 3.12. Windows'ta kurulumda
+  **"Add python.exe to PATH"** kutusunu işaretleyin.
+- Paketleri baştan kurmak için `.venv` klasörünü silip script'i yeniden çalıştırın.
+- Tarayıcı kendiliğinden açılmazsa adresi elle yazın: http://localhost:8501
+
+Aşağıdaki 2.1–2.3 aynı işlemin adım adım hâlidir (komut satırı araçları ve veri seti için).
 
 ### 2.1 Windows (PowerShell)
 
@@ -182,7 +205,7 @@ streamlit run app.py          # tarayıcıda http://localhost:8501 açılır
 
 | Sekme | İçerik |
 |---|---|
-| 📷 **Canlı Kamera** | Tarayıcı kamerası (WebRTC). Göz noktaları ve kontur (açık: yeşil, kapalı: kırmızı), toplam kırpma, kırpma/dk, son kırpma süresi, kalibrasyon durumu, son 10 sn'lik canlı EAR grafiği ve eşik çizgisi, uzun kapanmada **yorgunluk uyarısı** |
+| 📷 **Canlı Kamera** | Tarayıcı kamerası (WebRTC). Göz noktaları ve kontur (açık: yeşil, kapalı: kırmızı), **büyük kırpma sayacı**, kırpma anında yeşil çerçeve, kalibrasyon sırasında görüntü üstünde **"Kameraya bakın, 3 sn"** geri sayımı, kırpma/dk, son kırpma süresi, son 10 sn'lik canlı EAR grafiği ve eşik çizgisi, uzun kapanmada **yorgunluk uyarısı**, isteğe bağlı **ifade filtresi**, kamera açılmazsa Türkçe yardım |
 | 🎞️ **Video Analizi** | Video yükle (ya da Eyeblink8 örneği seç) → ilerleme çubuğu → kırpma tablosu, yakınlaştırılabilir EAR-zaman grafiği (tespitler ve etiketler işaretli), işaretli çıktı video, CSV/video indirme. Etiket CSV'si verilirse precision/recall/F1 |
 | 📊 **Sonuçlar** | `results/` içindeki değerlendirme: EAR vs Haar, LOVO ve LOSO çapraz doğrulama (ayrı tablolar), varsayılan ayarın gerekçesi (kişi bazında F1), eşik taraması, kalibrasyon duyarlılığı, EAR-zaman grafikleri, Soukupová & Čech (2016) karşılaştırması, yanlış alarm analizi ve örnek kareler |
 | 📐 **Yöntem** | EAR formülü, göz noktası şeması, gerçek görüntüde noktalar, durum makinesi diyagramı, Haar baseline (sunum için) |
@@ -190,6 +213,14 @@ streamlit run app.py          # tarayıcıda http://localhost:8501 açılır
 **Kenar çubuğu:** yöntem (EAR / Haar), eşik modu (kalibrasyon / sabit), eşik oranı, kalibrasyon
 süresi, sabit eşik, N, uzun kapanma süresi, kamera kaynağı, *Kalibrasyonu yeniden başlat*,
 *Sayacı sıfırla*. Ayarlar hem canlı kamerada hem video analizinde geçerlidir.
+
+**İfade filtresi (yalnızca canlı kamera, varsayılan kapalı).** Kenar çubuğundaki *😊 İfade filtresi*
+açılınca, göz kapalı göründüğü sırada MediaPipe'ın ifade skorlarına bakılır: gülümseme
+(`mouthSmile ≥ 0.5`) ya da göz tam kapanmadan aşağı bakış (`eyeLookDown ≥ 0.3`, normalize EAR ≥ 0.35)
+varsa kırpma sayılmaz, yorgunluk uyarısı verilmez; görüntüde turuncu "Sayılmadı" şeridi çıkar.
+Kurallar Bölüm 4.6'daki hata analiziyle aynıdır (`src/blink/expression.py`). Bedeli: gülümserken
+yapılan gerçek kırpmalar da sayılmaz; bu yüzden varsayılan kapalı ve değerlendirme sonuçları
+(Bölüm 4) filtre kapalıyken ölçülmüştür.
 
 **Notlar**
 - Algılama mantığı arayüzde tekrar yazılmadı. Canlı kamera ve video analizi
@@ -598,7 +629,9 @@ src/blink/
   metrics.py        toleranslı birebir eşleştirme, P/R/F1; makale (IoU > 0.2) protokolü
   video.py          kare işleme, H.264 video yazımı, ekran çizimi
   pipeline.py       BlinkPipeline (canlı) + analyze_video (dosya); arayüz ve scriptler ortak kullanır
+  expression.py     ifade filtresi (gülümseme / aşağı bakma), yalnızca canlı kamerada
 app.py              Streamlit arayüzü (4 sekme)
+run.bat, run.sh     tek komutla kurulum + başlatma (Windows / macOS-Linux)
 scripts/
   download_model.py, download_dataset.py, convert_labels.py,
   run_webcam.py, run_video.py, evaluate.py (grid, LOVO, LOSO, makale kıyası),

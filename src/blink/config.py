@@ -76,6 +76,9 @@ class LandmarkerConfig:
     min_detection_confidence: float = 0.5
     min_presence_confidence: float = 0.5
     min_tracking_confidence: float = 0.5
+    # Yüz ifadesi skorları (blendshape). Yalnızca canlı kameradaki ifade filtresi
+    # açıkken istenir; kapalıyken gereksiz hesap yapılmasın.
+    output_blendshapes: bool = False
 
 
 @dataclass

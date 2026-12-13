@@ -264,6 +264,23 @@ class BlinkDetector:
         self._buffer.clear()
         return out
 
+    def discard(self, blink: Blink) -> None:
+        """Sayılmış bir kırpmayı geri alır (ör. ifade filtresi yanlış alarm dediğinde).
+
+        Sayaç, kırpma/dk penceresi ve kırpma numaraları buna göre düzeltilir.
+        """
+        if blink not in self.blinks:
+            return
+        self.blinks.remove(blink)
+        try:
+            self._recent_ends.remove(blink.end_time)
+        except ValueError:
+            pass  # pencereden zaten düşmüş
+        if self.sm is not None:
+            self.sm.blink_count = max(0, self.sm.blink_count - 1)
+        for i, b in enumerate(self.blinks, 1):
+            b.blink_id = i
+
     def reset_counts(self) -> None:
         """Kırpma sayacını ve kırpma/dk penceresini sıfırlar; eşik korunur."""
         self.blinks.clear()

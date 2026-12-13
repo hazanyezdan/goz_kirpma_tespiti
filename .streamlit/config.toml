@@ -1,0 +1,8 @@
+# Streamlit ayarları (run.sh / run.bat ve `streamlit run app.py` için ortak)
+[browser]
+# Kullanım istatistiği gönderilmesin (gizlilik; internet yoksa hata mesajı da çıkmasın).
+gatherUsageStats = false
+
+[server]
+# Video yükleme sınırı (MB). Eyeblink8 videoları ~40 MB'a kadar.
+maxUploadSize = 500

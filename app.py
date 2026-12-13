@@ -31,6 +31,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from blink.expression import REASON_TR  # noqa: E402
 from blink.config import (  # noqa: E402
     DATA_DIR, LEFT_EYE_IDX, MODEL_PATH, RESULTS_DIR, RIGHT_EYE_IDX, DetectorConfig, EvalConfig,
 )
@@ -53,6 +54,7 @@ class Settings:
     cfg: DetectorConfig
     mirror: bool = True
     source: str = "webrtc"
+    expr_filter: bool = False
 
 
 def sidebar() -> Settings:
@@ -88,12 +90,19 @@ def sidebar() -> Settings:
                            "Sunucu kamerası: uygulama kendi bilgisayarınızda çalışıyorsa, "
                            "WebRTC bağlanamazsa yedek yol.")
     mirror = sb.checkbox("Görüntüyü aynala", value=True)
+    expr_filter = sb.toggle(
+        "😊 İfade filtresi (gülümseme / aşağı bakma)", value=False, disabled=(method == "Haar"),
+        help="Açıkken, göz kapalı göründüğü sırada gülümseme ya da aşağı bakış algılanırsa kırpma "
+             "sayılmaz ve yorgunluk uyarısı verilmez. Eyeblink8'de yanlış alarmların çoğu bu iki "
+             "durumdan geliyordu. Bedeli: gülümserken yapılan gerçek kırpmalar da sayılmaz. "
+             "Yalnızca canlı kamerada çalışır; Haar yönteminde kullanılamaz.")
     if sb.button("🔄 Kalibrasyonu yeniden başlat", width="stretch"):
         st.session_state["live_cmd"] = "recalibrate"
     if sb.button("0️⃣ Sayacı sıfırla", width="stretch"):
         st.session_state["live_cmd"] = "reset"
     sb.caption("Ayar değişince canlı dedektör yeniden kurulur (sayaç sıfırlanır).")
-    return Settings(method, cfg, mirror, "webrtc" if source.startswith("Tarayıcı") else "opencv")
+    return Settings(method, cfg, mirror, "webrtc" if source.startswith("Tarayıcı") else "opencv",
+                    expr_filter)
 
 
 # =============================================================================
@@ -119,6 +128,56 @@ class LiveSnapshot:
     fps: float = 0.0
     history: list = field(default_factory=list)
     error: str | None = None
+    calib_remaining: float = 0.0       # kalibrasyonun bitmesine kalan süre (s)
+    since_blink: float = math.inf      # son sayılan kırpmadan bu yana geçen süre (s)
+    expr_filter: bool = False
+    suppressed: int = 0                # ifade filtresinin saymadığı alarm sayısı
+    since_suppressed: float = math.inf
+    suppressed_reason: str = ""
+
+
+# --- Kare üstü görsel geri bildirim ------------------------------------------
+# OpenCV'nin putText'i Türkçe karakter (ı, ş, ğ) çizemez; büyük ve okunaklı yazılar
+# için matplotlib ile gelen DejaVu yazı tipi PIL ile kullanılır.
+
+BLINK_FLASH_S = 0.35     # kırpma anında yeşil çerçevenin görünme süresi
+SUPPRESS_FLASH_S = 1.0   # ifade filtresi alarm bastırınca turuncu çerçevenin süresi
+
+
+@st.cache_resource
+def _font(size: int):
+    from matplotlib import font_manager
+    from PIL import ImageFont
+    try:
+        return ImageFont.truetype(font_manager.findfont("DejaVu Sans:bold"), size)
+    except Exception:  # yazı tipi bulunamazsa varsayılan (küçük ama çalışır)
+        return ImageFont.load_default()
+
+
+def draw_banner(img: np.ndarray, text: str, sub: str = "", color=(29, 53, 87)) -> np.ndarray:
+    """Karenin altına yarı saydam bir şerit ve büyük Türkçe yazı çizer."""
+    from PIL import Image, ImageDraw
+    h, w = img.shape[:2]
+    band = int(h * (0.24 if sub else 0.16))
+    overlay = img.copy()
+    cv2.rectangle(overlay, (0, h - band), (w, h), color[::-1], -1)  # renk RGB, kare BGR
+    img = cv2.addWeighted(overlay, 0.78, img, 0.22, 0)
+    pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+    d = ImageDraw.Draw(pil)
+    big, small = _font(max(18, int(h * 0.075))), _font(max(12, int(h * 0.042)))
+    y = h - band + int(band * 0.12)
+    tw = d.textlength(text, font=big)
+    d.text(((w - tw) / 2, y), text, font=big, fill=(255, 255, 255))
+    if sub:
+        sw = d.textlength(sub, font=small)
+        d.text(((w - sw) / 2, y + int(h * 0.095)), sub, font=small, fill=(230, 230, 230))
+    return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
+
+
+def draw_border(img: np.ndarray, color_bgr: tuple, thickness: int = 14) -> np.ndarray:
+    h, w = img.shape[:2]
+    cv2.rectangle(img, (0, 0), (w - 1, h - 1), color_bgr, thickness)
+    return img
 
 
 class LiveEngine:
@@ -135,6 +194,10 @@ class LiveEngine:
         self.cfg = DEFAULTS
         self.method = "EAR"
         self.mirror = True
+        self.expr_filter = False
+        self._last_blink_t = -math.inf      # monotonic saat: son sayılan kırpma
+        self._last_suppressed_t = -math.inf
+        self._n_suppressed_seen = 0
         self._cmd: str | None = None
         self._t0 = time.monotonic()
         self._idx = 0
@@ -142,9 +205,9 @@ class LiveEngine:
         self._fps = 0.0
         self.error: str | None = None
 
-    def configure(self, cfg: DetectorConfig, method: str, mirror: bool) -> None:
+    def configure(self, cfg: DetectorConfig, method: str, mirror: bool, expr_filter: bool = False) -> None:
         with self.lock:
-            self.cfg, self.method, self.mirror = cfg, method, mirror
+            self.cfg, self.method, self.mirror, self.expr_filter = cfg, method, mirror, expr_filter
 
     def command(self, cmd: str) -> None:
         with self.lock:
@@ -156,12 +219,13 @@ class LiveEngine:
             try:
                 if self.mirror:
                     img = cv2.flip(img, 1)
-                key = (self.cfg, self.method)
+                key = (self.cfg, self.method, self.expr_filter)
                 if self.pipe is None or key != self._key:
                     if self.pipe is not None:
                         self.pipe.close()
-                    self.pipe = BlinkPipeline(self.cfg, self.method)
+                    self.pipe = BlinkPipeline(self.cfg, self.method, expression_filter=self.expr_filter)
                     self._key, self._t0, self._idx = key, time.monotonic(), 0
+                    self._n_suppressed_seen = 0
                 if self._cmd == "reset":
                     self.pipe.det.reset_counts()
                 elif self._cmd == "recalibrate":
@@ -172,14 +236,39 @@ class LiveEngine:
                     self._fps = 0.9 * self._fps + 0.1 / (now - self._last_t)
                 self._last_t = now
                 # Webcam'de fps sabit değil: zaman gerçek saatten alınır.
-                info, _ = self.pipe.step(img, self._idx, now - self._t0)
+                info, blinks = self.pipe.step(img, self._idx, now - self._t0)
                 self._idx += 1
-                img = self.pipe.draw(img, info)
+                if blinks:
+                    self._last_blink_t = now
+                if len(self.pipe.suppressed) > self._n_suppressed_seen:
+                    self._n_suppressed_seen = len(self.pipe.suppressed)
+                    self._last_suppressed_t = now
+                img = self._decorate(self.pipe.draw(img, info), info, now)
                 self.error = None
             except FileNotFoundError as e:
                 self.error = str(e)
             except Exception as e:  # arayüz çökmesin; hata metni gösterilir
                 self.error = f"{type(e).__name__}: {e}"
+        return img
+
+    def _decorate(self, img: np.ndarray, info, now: float) -> np.ndarray:
+        """Demo için kare üstü geri bildirim: kalibrasyon mesajı, kırpma ve filtre çerçevesi."""
+        d = self.pipe.det
+        if d.calibrating:
+            if info.landmarks is None:
+                return draw_banner(img, "Yüz bulunamadı", "Kameraya önden bakın, ışığı artırın",
+                                   color=(180, 90, 20))
+            left = max(1, math.ceil(d.cfg.calib_seconds * (1 - d.calibrator.progress)))
+            return draw_banner(img, f"Kameraya bakın, {left} sn", "Kalibrasyon: gözleriniz açık, normal bakın")
+        if self.pipe.long_closure_active:
+            return draw_banner(draw_border(img, (0, 0, 255), 18), "UYANIK KALIN!",
+                               "Gözler uzun süredir kapalı", color=(200, 30, 45))
+        if now - self._last_blink_t < BLINK_FLASH_S:
+            return draw_border(img, (80, 220, 60), 16)
+        if now - self._last_suppressed_t < SUPPRESS_FLASH_S and self.pipe.suppressed:
+            reason = REASON_TR.get(self.pipe.suppressed[-1][1], "ifade")
+            return draw_banner(draw_border(img, (0, 150, 255), 10), "Sayılmadı",
+                               f"İfade filtresi: {reason}", color=(200, 110, 20))
         return img
 
     def snapshot(self) -> LiveSnapshot:
@@ -196,10 +285,18 @@ class LiveEngine:
                 threshold=d.threshold, state=d.state.value, blinks=d.blink_count,
                 bpm=d.blinks_per_minute,
                 last_duration=d.blinks[-1].duration if d.blinks else float("nan"),
-                long_closure=d.long_closure_active,
+                long_closure=self.pipe.long_closure_active,
                 long_count=sum(b.long_closure for b in d.blinks),
                 signal_name=self.pipe.signal_name, fps=self._fps,
                 history=list(self.pipe.history), error=self.error,
+                calib_remaining=(d.cfg.calib_seconds * (1 - d.calibrator.progress)
+                                 if d.calibrating and d.calibrator else 0.0),
+                since_blink=time.monotonic() - self._last_blink_t,
+                expr_filter=self.pipe.expr is not None,
+                suppressed=len(self.pipe.suppressed),
+                since_suppressed=time.monotonic() - self._last_suppressed_t,
+                suppressed_reason=(REASON_TR.get(self.pipe.suppressed[-1][1], "")
+                                   if self.pipe.suppressed else ""),
             )
 
     def close(self) -> None:
@@ -231,36 +328,81 @@ def live_chart(snap: LiveSnapshot) -> alt.Chart | None:
     return alt.layer(*layers).properties(height=220)
 
 
+def blink_counter_html(n: int, flash: bool, bpm: str) -> str:
+    """Demo için büyük, uzaktan okunur kırpma sayacı. Kırpma anında kısa süre yeşile döner."""
+    bg = "#2a9d8f" if flash else "#1d3557"
+    return f"""
+<div style="background:{bg};border-radius:18px;padding:14px 18px 10px;text-align:center;
+            color:#fff;transition:background .15s;margin-bottom:.6rem">
+  <div style="font-size:1.05rem;letter-spacing:.12em;opacity:.85">KIRPMA SAYISI</div>
+  <div style="font-size:6.5rem;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums">{n}</div>
+  <div style="font-size:1.1rem;opacity:.9">{bpm} kırpma / dk</div>
+</div>"""
+
+
 def render_live_panel(snap: LiveSnapshot, ph: dict) -> None:
     """Metrikleri, uyarıları ve grafiği yer tutuculara çizer."""
+    alert = ph["alert"].container()
     if snap.error:
-        ph["alert"].error(f"İşleme hatası: {snap.error}")
+        alert.error(f"İşleme hatası: {snap.error}")
     elif not snap.running:
-        ph["alert"].info("Kamera akışı bekleniyor…")
+        alert.info("Kamera akışı bekleniyor…")
     elif snap.long_closure:
-        ph["alert"].error("⚠️ **YORGUNLUK UYARISI** — gözler uzun süredir kapalı!")
+        alert.error("⚠️ **YORGUNLUK UYARISI** — gözler uzun süredir kapalı!")
     elif not snap.face:
-        ph["alert"].warning("🙂 Yüz bulunamadı. Kameraya önden bakın, ışığı artırın.")
+        alert.warning("🙂 Yüz bulunamadı. Kameraya önden bakın, ışığı artırın.")
     elif snap.calibrating:
-        ph["alert"].info(f"Kalibrasyon: gözleriniz açık, kameraya normal bakın… "
-                         f"%{snap.calib_progress * 100:.0f}")
+        alert.info(f"👀 **Kameraya bakın, {max(1, math.ceil(snap.calib_remaining))} sn** — "
+                   "kalibrasyon: gözleriniz açık, normal bakın.")
+        alert.progress(min(1.0, snap.calib_progress))
+    elif snap.since_suppressed < 1.5:
+        alert.warning(f"😊 İfade filtresi: **{snap.suppressed_reason}** algılandı, kırpma sayılmadı.")
     else:
-        ph["alert"].success(f"Durum: **{'KAPALI' if snap.state == 'CLOSED' else 'AÇIK'}**")
+        alert.success(f"Durum: **{'KAPALI' if snap.state == 'CLOSED' else 'AÇIK'}**")
 
     m = ph["metrics"].container()
-    c1, c2 = m.columns(2)
-    c1.metric("Toplam kırpma", snap.blinks)
-    c2.metric("Kırpma / dk", fmt(snap.bpm))
+    m.markdown(blink_counter_html(snap.blinks, snap.since_blink < 0.8, fmt(snap.bpm)),
+               unsafe_allow_html=True)
     c3, c4 = m.columns(2)
     c3.metric("Son kırpma süresi", f"{fmt(snap.last_duration * 1000, '.0f')} ms"
               if not math.isnan(snap.last_duration) else "—")
     c4.metric("Uzun kapanma", snap.long_count)
     calib = ("devam ediyor %" + f"{snap.calib_progress * 100:.0f}") if snap.calibrating else "tamam"
+    extra = (f" · ifade filtresi: **açık** ({snap.suppressed} alarm sayılmadı)" if snap.expr_filter else "")
     m.caption(f"Kalibrasyon: **{calib}** · eşik: **{fmt(snap.threshold, '.3f')}** · "
-              f"{snap.signal_name} · {snap.fps:.0f} fps")
+              f"{snap.signal_name} · {snap.fps:.0f} fps{extra}")
     chart = live_chart(snap)
     if chart is not None:
         ph["chart"].altair_chart(chart, width="stretch")
+
+
+CAMERA_HELP = """
+**Kamera açılmıyorsa sırayla deneyin:**
+
+1. **Tarayıcı izni:** adres çubuğundaki 🔒 / kamera simgesine tıklayın → *Kamera: İzin ver* →
+   sayfayı yenileyin (F5 / ⌘R). Daha önce "Engelle" dediyseniz tarayıcı bir daha sormaz.
+2. **Başka uygulama:** Zoom, Teams, FaceTime, başka bir tarayıcı sekmesi kamerayı kullanıyorsa
+   kapatın. Kamera aynı anda tek uygulamaya açılır.
+3. **Windows:** *Ayarlar → Gizlilik ve güvenlik → Kamera* → "Kamera erişimi" ve
+   "Masaüstü uygulamalarının kameraya erişmesine izin ver" açık olmalı.
+4. **macOS:** *Sistem Ayarları → Gizlilik ve Güvenlik → Kamera* → kullandığınız tarayıcıyı
+   (Chrome / Safari / Firefox) açın, tarayıcıyı kapatıp yeniden başlatın.
+5. **Adres:** tarayıcı kamerayı yalnızca `http://localhost:8501` ya da `https://` adreste açar.
+   Başka bir bilgisayarın IP adresiyle (`http://192.168…`) açtıysanız kamera çalışmaz.
+6. **Yedek yol:** kenar çubuğunda **Kamera kaynağı → Sunucu kamerası (OpenCV)** seçin. Uygulama
+   kendi bilgisayarınızda çalışıyorsa kamerayı tarayıcı yerine doğrudan okur.
+"""
+
+OPENCV_HELP = """
+**Sunucu kamerası açılamadı.** Olası nedenler:
+- Kamera başka bir uygulamada açık (Zoom, Teams, tarayıcı sekmesi) → kapatın.
+- **macOS:** *Sistem Ayarları → Gizlilik ve Güvenlik → Kamera* → **Terminal**'i (ya da uygulamayı
+  başlattığınız VS Code / iTerm'i) açın, terminali kapatıp `run.sh`'i yeniden çalıştırın.
+- **Windows:** *Ayarlar → Gizlilik ve güvenlik → Kamera* → "Masaüstü uygulamalarının kameraya
+  erişmesine izin ver" açık olmalı.
+- Birden fazla kamera varsa **Kamera numarası**nı 1 ya da 2 yapın.
+- Uygulama uzak bir sunucuda çalışıyorsa bu mod sizin kameranızı göremez; **Tarayıcı (WebRTC)** kullanın.
+"""
 
 
 def rtc_configuration() -> dict:
@@ -304,27 +446,60 @@ def tab_live(s: Settings) -> None:
                 video_processor_factory=Processor,
                 media_stream_constraints={"video": {"width": 640, "height": 480}, "audio": False},
                 rtc_configuration=rtc_configuration(), async_processing=True,
-                translations={"start": "Kamerayı başlat", "stop": "Durdur",
-                              "select_device": "Kamera seç", "media_api_not_available":
-                              "Tarayıcı kamera erişimini desteklemiyor (HTTPS ya da localhost gerekir).",
-                              "device_ask_permission": "Lütfen kamera iznini verin.",
-                              "device_not_available": "Kamera bulunamadı.",
-                              "device_access_denied": "Kamera izni reddedildi."},
+                translations={
+                    "start": "▶ Kamerayı başlat", "stop": "■ Durdur", "select_device": "Kamera seç",
+                    "media_api_not_available":
+                        "Bu tarayıcı kameraya erişemiyor. Sayfayı http://localhost:8501 adresinden "
+                        "açın (başka bir IP adresinden açılınca kamera çalışmaz) ya da Chrome / Edge / "
+                        "Safari'nin güncel sürümünü kullanın.",
+                    "device_ask_permission":
+                        "Tarayıcı kamera izni istiyor: açılan pencerede “İzin ver”e tıklayın.",
+                    "device_not_available":
+                        "Kamera bulunamadı. Kamera takılı mı? Başka bir uygulama (Zoom, Teams) "
+                        "kullanıyorsa kapatıp tekrar deneyin.",
+                    "device_access_denied":
+                        "Kamera izni reddedildi. Adres çubuğundaki kamera / kilit simgesinden "
+                        "“İzin ver”i seçip sayfayı yenileyin. Ayrıntılar aşağıda.",
+                },
             )
             st.caption("**Kamerayı başlat**'a basın; tarayıcı kamera izni isteyecek. "
-                       "İlk birkaç saniye kalibrasyon: kameraya normal bakın.")
+                       "İlk 3 saniye kalibrasyon: kameraya normal bakın.")
+            with st.expander("📷 Kamera açılmıyor mu?"):
+                st.markdown(CAMERA_HELP)
         engine = ctx.video_processor.engine if ctx.video_processor else None
         if engine is None:
             render_live_panel(LiveSnapshot(), ph)
-            ph["alert"].info("Kamera kapalı. Soldaki **Kamerayı başlat** butonuna basın.")
+            if ctx.state.signalling:
+                # Bağlantı kurulunca Streamlit betiği yeniden çalıştırır; bekleme döngüsündeki
+                # her st çağrısında bu kontrol edildiği için döngü hemen kesilir. Kurulamazsa
+                # ~10 sn sonra yardım gösterilir.
+                for i in range(40):
+                    ph["alert"].info("Kameraya bağlanılıyor… Tarayıcı izin isterse **İzin ver**'e "
+                                     f"tıklayın. {'.' * (i % 4)}")
+                    time.sleep(0.25)
+                ph["alert"].error("Kamera bağlantısı kurulamadı. Tarayıcının kamera iznini kontrol "
+                                  "edin ve aşağıdaki **Kamera açılmıyor mu?** adımlarını deneyin. "
+                                  "Olmazsa kenar çubuğundan **Sunucu kamerası (OpenCV)** seçin.")
+            else:
+                ph["alert"].info("Kamera kapalı. Soldaki **▶ Kamerayı başlat** butonuna basın.")
             return
-        engine.configure(s.cfg, s.method, s.mirror)
+        engine.configure(s.cfg, s.method, s.mirror, s.expr_filter)
         if cmd := st.session_state.pop("live_cmd", None):
             engine.command(cmd)
         # Ana thread döngüsü: durum ~4 kez/sn okunur. Kullanıcı bir ayara
         # dokunduğunda Streamlit betiği yeniden çalıştırır ve döngü kendiliğinden biter.
+        t_start = time.monotonic()
         while ctx.state.playing:
-            render_live_panel(engine.snapshot(), ph)
+            snap = engine.snapshot()
+            if not snap.running and time.monotonic() - t_start > 8:
+                # Bağlantı var ama kare gelmiyor: kamera başka uygulamada ya da izin yarım kaldı.
+                snap.error = None
+                render_live_panel(snap, ph)
+                ph["alert"].error("Kameradan görüntü gelmiyor. Kamera başka bir uygulamada açık "
+                                  "olabilir ya da izin verilmemiş olabilir. **Durdur**'a basıp "
+                                  "aşağıdaki adımları deneyin.")
+            else:
+                render_live_panel(snap, ph)
             time.sleep(0.25)
         return
 
@@ -336,12 +511,17 @@ def tab_live(s: Settings) -> None:
         render_live_panel(LiveSnapshot(), ph)
         return
     cam_idx = left.number_input("Kamera numarası", 0, 10, 0)
-    cap = cv2.VideoCapture(int(cam_idx))
-    if not cap.isOpened():
-        frame_ph.error(f"Kamera {cam_idx} açılamadı. Kamera bağlı mı, başka bir uygulama kullanıyor mu?")
+    try:
+        cap = cv2.VideoCapture(int(cam_idx))
+    except Exception:
+        cap = None
+    if cap is None or not cap.isOpened():
+        frame_ph.error(f"Kamera {cam_idx} açılamadı.")
+        left.markdown(OPENCV_HELP)
+        render_live_panel(LiveSnapshot(), ph)
         return
     engine = st.session_state.setdefault("opencv_engine", LiveEngine())
-    engine.configure(s.cfg, s.method, s.mirror)
+    engine.configure(s.cfg, s.method, s.mirror, s.expr_filter)
     if cmd := st.session_state.pop("live_cmd", None):
         engine.command(cmd)
     last_panel = 0.0
@@ -349,7 +529,9 @@ def tab_live(s: Settings) -> None:
         while True:
             ok, img = cap.read()
             if not ok:
+                # macOS'ta izin verilmemişse kamera "açılır" ama kare gelmez.
                 frame_ph.error("Kameradan görüntü alınamadı.")
+                left.markdown(OPENCV_HELP)
                 break
             out = engine.process(img)
             frame_ph.image(out, channels="BGR", width="stretch")

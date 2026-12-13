@@ -7,6 +7,8 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
+import shutil
+import ssl
 import urllib.request
 
 import _bootstrap  # noqa: F401  (src/ yolunu ekler)
@@ -21,7 +23,15 @@ def download_model(force: bool = False) -> None:
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = MODEL_PATH.with_suffix(".part")
     print(f"İndiriliyor: {MODEL_URL}")
-    urllib.request.urlretrieve(MODEL_URL, tmp)
+    # macOS'ta python.org kurulumları sistem sertifikalarını görmez ve indirme SSL hatası
+    # verir. certifi (Streamlit ile birlikte kurulur) varsa onun sertifika listesi kullanılır.
+    try:
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ctx = ssl.create_default_context()
+    with urllib.request.urlopen(MODEL_URL, context=ctx, timeout=60) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f)
     # Önce geçici dosyaya yazıp sonra taşıyoruz: yarım kalan indirme bozuk model bırakmasın.
     tmp.replace(MODEL_PATH)
     print(f"Kaydedildi: {MODEL_PATH} ({MODEL_PATH.stat().st_size / 1e6:.1f} MB)")

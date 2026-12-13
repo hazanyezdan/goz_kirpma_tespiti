@@ -39,6 +39,7 @@ class FrameInfo:
     haar_score: float | None = None
     haar_face: tuple | None = None
     haar_eyes: list | None = None
+    blendshapes: dict | None = None  # yalnızca LandmarkerConfig.output_blendshapes açıksa
 
 
 def iter_video(path: str | Path) -> Iterator[tuple[int, float, np.ndarray]]:
@@ -86,7 +87,7 @@ class FrameProcessor:
             el = er = e = float("nan")
         else:
             el, er, e = ear_both_eyes(lm)
-        info = FrameInfo(frame_idx, t, lm, el, er, e)
+        info = FrameInfo(frame_idx, t, lm, el, er, e, blendshapes=self.landmarker.last_blendshapes)
         if self.haar is not None:
             info.haar_score, info.haar_face, info.haar_eyes = self.haar.detect(frame)
         return info

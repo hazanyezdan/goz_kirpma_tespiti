@@ -17,7 +17,8 @@ import pandas as pd
 
 from .baseline_haar import HAAR_THRESHOLD
 from .config import DetectorConfig, LandmarkerConfig
-from .detector import Blink, BlinkDetector
+from .detector import Blink, BlinkDetector, EyeState
+from .expression import ExpressionFilter, expression_scores
 from .video import FrameInfo, FrameProcessor, H264Writer, draw_overlay, iter_video, video_fps
 
 METHODS = ("EAR", "Haar")
@@ -43,9 +44,17 @@ class BlinkPipeline:
     """
 
     def __init__(self, cfg: DetectorConfig | None = None, method: str = "EAR",
-                 lm_cfg: LandmarkerConfig | None = None, history_s: float = 10.0) -> None:
+                 lm_cfg: LandmarkerConfig | None = None, history_s: float = 10.0,
+                 expression_filter: bool = False) -> None:
         self.method = method
         self.base_cfg = cfg or DetectorConfig()
+        # İfade filtresi (gülümseme / aşağı bakma) yalnızca EAR yönteminde anlamlı:
+        # karar için normalize EAR gerekir. Açıksa MediaPipe'tan ifade skorları da istenir.
+        self.expr = ExpressionFilter() if (expression_filter and method == "EAR") else None
+        if self.expr is not None:
+            lm_cfg = replace(lm_cfg or LandmarkerConfig(), output_blendshapes=True)
+        self.suppressed: list[tuple[float, str]] = []  # (zaman, neden) — sayılmayan alarmlar
+        self.expression_now: tuple[float, float] = (0.0, 0.0)  # (gülümseme, aşağı bakış)
         # MediaPipe her iki yöntemde de çalışır: Haar modunda da göz noktaları
         # ekranda görünsün diye. Haar yalnızca seçilince çalıştırılır (yavaş).
         self.proc = FrameProcessor(lm_cfg, with_haar=(method == "Haar"))
@@ -67,12 +76,56 @@ class BlinkPipeline:
         """Bir kareyi işler; kare bilgisini ve bu adımda tamamlanan kırpmaları döndürür."""
         info = self.proc.process(frame, frame_idx, t)
         sig = self.signal_of(info)
+        was_calibrating = self.det.calibrating
         blinks = self.det.update(sig, frame_idx, t)
+        if self.expr is not None and not was_calibrating:
+            blinks = self._apply_expression_filter(info, sig, blinks, t)
         self.history.append((t, np.nan if sig is None else sig, self.det.threshold))
         while self.history and self.history[0][0] < t - self.history_s:
             self.history.popleft()
         self.last_info = info
         return info, blinks
+
+    def _open_ear(self) -> float:
+        """Açık göz EAR'ı: kalibrasyondan; sabit eşik modunda son 10 sn'nin üst yüzdeliği."""
+        if not math.isnan(self.det.open_ear):
+            return self.det.open_ear
+        vals = np.array([v for _, v, _ in self.history], dtype=float)
+        vals = vals[~np.isnan(vals)]
+        return float(np.percentile(vals, 80)) if len(vals) else float("nan")
+
+    def _apply_expression_filter(self, info: FrameInfo, sig: float | None, blinks: list[Blink],
+                                 t: float) -> list[Blink]:
+        """Göz kapalı göründüğü sürece ifade skorlarını toplar; ifade kaynaklı kırpmayı geri alır.
+
+        Not: kalibrasyon sırasında tamponlanıp sonradan sayılan kırpmalara uygulanmaz
+        (o karelerin ifade skorları tutulmuyor); bu yalnızca ilk birkaç saniyeyi etkiler.
+        """
+        assert self.expr is not None
+        smile, down = expression_scores(info.blendshapes)
+        self.expression_now = (smile, down)
+        if self.det.state != EyeState.OPEN or blinks:
+            open_ear = self._open_ear()
+            norm = sig / open_ear if sig is not None and open_ear > 0 else None
+            self.expr.observe(smile, down, norm)
+        kept = []
+        for b in blinks:
+            reason = self.expr.verdict()
+            if reason is None:
+                kept.append(b)
+            else:
+                self.det.discard(b)
+                self.suppressed.append((t, reason))
+        if self.det.state == EyeState.OPEN:
+            self.expr.reset()
+        return kept
+
+    @property
+    def long_closure_active(self) -> bool:
+        """Uzun kapanma uyarısı; ifade filtresi açıksa gülümseme / aşağı bakmada verilmez."""
+        if not self.det.long_closure_active:
+            return False
+        return self.expr is None or self.expr.verdict() is None
 
     def draw(self, frame: np.ndarray, info: FrameInfo) -> np.ndarray:
         return draw_overlay(frame, info, self.det, show_haar=(self.method == "Haar"),

@@ -43,9 +43,12 @@ class FaceLandmarkDetector:
             min_face_detection_confidence=cfg.min_detection_confidence,
             min_face_presence_confidence=cfg.min_presence_confidence,
             min_tracking_confidence=cfg.min_tracking_confidence,
+            output_face_blendshapes=cfg.output_blendshapes,
         )
         self._landmarker = vision.FaceLandmarker.create_from_options(options)
         self._last_ts_ms = -1
+        # Son karenin ifade skorları (ör. {"mouthSmileLeft": 0.9, ...}); istenmediyse None.
+        self.last_blendshapes: dict[str, float] | None = None
 
     def detect(self, frame_bgr: np.ndarray, timestamp_ms: int) -> np.ndarray | None:
         """Bir karede yüz noktalarını bulur.
@@ -66,8 +69,11 @@ class FaceLandmarkDetector:
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
         result = self._landmarker.detect_for_video(image, timestamp_ms)
+        self.last_blendshapes = None
         if not result.face_landmarks:
             return None
+        if result.face_blendshapes:
+            self.last_blendshapes = {c.category_name: float(c.score) for c in result.face_blendshapes[0]}
 
         h, w = frame_bgr.shape[:2]
         pts = result.face_landmarks[0]
