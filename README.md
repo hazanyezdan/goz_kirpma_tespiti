@@ -46,7 +46,7 @@ $$
 İndeksler üç şekilde doğrulandı (`scripts/verify_eye_indices.py`): (1) MediaPipe'ın resmi
 `FACE_LANDMARKS_LEFT/RIGHT_EYE` konturlarında yer alıyorlar, (2) geometrik sıra doğru
 (p2,p3 üst kapakta; p2–p6 ve p3–p5 dikey karşılıklı; p1,p4 yatay uçlarda), (3) p1/p4 köşeleri
-Eyeblink8'de **elle işaretlenmiş göz köşeleriyle** karşılaştırıldı. Sonuçlar: bkz. [Bölüm 4.1](#41-göz-indekslerinin-doğrulanması).
+Eyeblink8'de **elle işaretlenmiş göz köşeleriyle** karşılaştırıldı. Sonuçlar: Bölüm 4.1.
 
 ![göz indeksleri](results/index_check/eye_indices.png)
 
@@ -75,7 +75,7 @@ Eyeblink8'de **elle işaretlenmiş göz köşeleriyle** karşılaştırıldı. S
 
 Açık göz EAR'ı kişiden kişiye 0.20–0.40 arasında değişir; sabit eşik küçük gözlü birinde sürekli
 "kapalı" der. Bu yüzden ilk **3 saniyede** açık göz EAR'ı ölçülür ve **eşik = oran × açık göz EAR**
-(varsayılan oran 0.75) alınır. Kalibrasyon sırasında kişi kırpabileceği için en düşük %20'lik
+(varsayılan oran 0.65, ölçümle seçildi; bkz. Bölüm 4) alınır. Kalibrasyon sırasında kişi kırpabileceği için en düşük %20'lik
 EAR değerleri atılıp kalanların ortalaması kullanılır (kırpılmış ortalama). Kalibrasyon süresince
 EAR değerleri tamponlanır, eşik bulununca tampon yeniden işlenir; böylece ilk 3 saniyedeki
 kırpmalar da kaybolmaz. Sabit eşik modu da seçilebilir (`--threshold-mode fixed`).
@@ -140,7 +140,126 @@ Tam liste: `python scripts/run_video.py -h`.
 - `frame_ear.csv`: `frame, time, face_found, ear_left, ear_right, ear, threshold, state`
 - Etiket CSV'si (`data/labels/<video>.csv`): `blink_id, start_frame, end_frame, full_closure`
 
-<!-- SONUCLAR -->
+## 4. Veri seti ve sonuçlar
+
+### Veri seti: Eyeblink8
+
+- **Kaynak:** https://www.blinkingmatters.com/research (doğrudan zip:
+  `https://www.blinkingmatters.com/files/upload/research/eyeblink8.zip`, ~313 MB)
+- 4 kişi, 8 video, 640×480 @ 30 fps, toplam 71 356 kare (~40 dk), ev ortamı, kişiler
+  kameraya bakıp doğal davranıyor (konuşma, gülümseme, aşağı bakma var). Bir videoda gözlük var.
+- **Etiketler:** her kare için `kare:blink_id:...` (`.tag`). Kırpma süresince `blink_id` sabit,
+  `C` gözün tam kapandığı kareleri gösterir. `scripts/convert_labels.py` bunu
+  `blink_id, start_frame, end_frame, full_closure` CSV'sine çevirir.
+- **408 etiketli kırpma**, bunların 20'si göz tam kapanmayan "yarım" kırpma. Bazı videolarda
+  etiketleme kare 0'dan değil 59–89. kareden başlıyor; etiketsiz bölgedeki tespitler
+  değerlendirmeye katılmıyor (`index.csv`: `annot_start`, `annot_end`).
+- Veri git'e eklenmez (`.gitignore`). Kullanırken lütfen atıf yapın:
+
+> T. Drutarovsky, A. Fogelton. *Eye Blink Detection Using Variance of Motion Vectors.*
+> Computer Vision – ECCV 2014 Workshops, LNCS 8927, Springer, 2015.
+
+### Değerlendirme protokolü
+
+- Bir tahmin ile bir etiket, aralıkları **±0.2 s (6 kare)** toleransla çakışıyorsa eşleşir.
+  Eşleştirme **birebirdir** (aynı kırpmayı iki kez sayan dedektör FP alır).
+- TP/FP/FN 8 videonun tamamında toplanır (**mikro ortalama**), sonra P/R/F1 hesaplanır.
+- **Ana sonuç tüm 408 etiketle** (yarım kırpmalar dahil) verilir. Yarım kırpmalar hariç tutulunca
+  sonuçlar `results/results.md` dosyasında.
+- **Neden çapraz doğrulama:** "En iyi ayar" aynı veride seçilirse sonuç iyimser olur. Bu yüzden
+  **video-dışarıda-bırak (LOVO)** de yapıldı: ayar 7 videoda seçilir, 8. videoda ölçülür.
+  Bu, yeni bir videoda beklenecek başarının dürüst tahminidir.
+- Landmark çıkarımı bir kez yapılır (`results/cache/`), eşik ve N taraması bu önbellekle hızlı çalışır.
+
+### 4.1 Göz indekslerinin doğrulanması
+
+| Kontrol | Sonuç |
+|---|---|
+| İndeksler resmi MediaPipe göz konturlarında | ✔ (sol ve sağ) |
+| Geometrik sıra (p2,p3 üstte, p2–p6 / p3–p5 karşılıklı, p1,p4 yatay uçlarda) | 1420 / 1420 kare ✔ |
+| p1/p4 ile Eyeblink8'de **elle işaretlenmiş** göz köşeleri arası mesafe | ort. **1.78 px** (göz genişliği ≈ 26 px, %6.8) |
+
+### 4.2 Ana sonuç: EAR ve Haar karşılaştırması (408 kırpma)
+
+| Yöntem | Ayar | TP | FP | FN | Precision | Recall | **F1** |
+|---|---|---|---|---|---|---|---|
+| **EAR, kalibre eşik (varsayılan)** | oran 0.65, N=2, 3 s kalibrasyon | 371 | 42 | 37 | 0.898 | 0.909 | **0.904** |
+| EAR, kalibre eşik (en iyi) | oran 0.65, N=1 | 381 | 47 | 27 | 0.890 | 0.934 | 0.911 |
+| EAR, sabit eşik (en iyi) | eşik 0.16, N=2 | 378 | 33 | 30 | 0.920 | 0.926 | 0.923 |
+| Haar Cascade (en iyi) | N=3 | 220 | 730 | 188 | 0.232 | 0.539 | 0.324 |
+
+**Video-dışarıda-bırak çapraz doğrulama** (ayar görülmemiş videoda ölçülür):
+
+| Yöntem | Precision | Recall | **F1** |
+|---|---|---|---|
+| EAR, kalibre eşik (3 s) | 0.854 | 0.904 | **0.879** |
+| EAR, kalibre eşik (10 s) | 0.883 | 0.924 | **0.903** |
+| EAR, sabit eşik | 0.911 | 0.926 | **0.919** |
+| Haar Cascade | 0.210 | 0.468 | **0.290** |
+
+**Haar, N'ye göre** (aynı durum makinesi): N=1 → F1 0.205 (2428 FP), N=2 → 0.299, N=3 → 0.324, N=4 → 0.316.
+
+![F1 ısı haritası](results/figures/f1_heatmap.png)
+![video bazında](results/figures/ear_vs_haar_per_video.png)
+
+### 4.3 EAR–zaman grafiği
+
+Turuncu bantlar etiketli kırpmalar, yeşil çubuklar tespitler, kırmızı kesikli çizgi kalibre eşik.
+Alt panel: aynı aralıkta Haar'ın gördüğü göz sayısı.
+
+![EAR-zaman](results/figures/ear_time_eb8_01.png)
+
+Tüm videolar için: `results/figures/ear_time_eb8_*.png`.
+
+![EAR dağılımı](results/figures/ear_distribution.png)
+
+Açık göz kareleri ile her kırpmadaki en düşük EAR, kişinin açık göz değerine bölününce net ayrışıyor:
+kırpmalar ~0.2'de, açık göz ~1.0'da toplanıyor. Çakışma 0.6–0.85 arasında (yarım kırpmalar). Bu,
+eşik oranının neden 0.55–0.70 arasında en iyi sonucu verdiğini açıklıyor.
+
+### 4.4 Yorum
+
+1. **EAR, Haar'dan çok daha iyi (LOVO F1 ≈ 0.88–0.92'ye karşı 0.29).** Haar'ın göz kaskadı açık
+   gözü de sık sık kaçırıyor (EAR-zaman grafiğinin alt paneli: göz açıkken bile uzun "0 göz"
+   bölümleri var). Bu yüzden "göz yok = kapalı" kuralı yüzlerce FP üretiyor. N'yi artırmak FP'yi
+   azaltıyor ama gerçek kırpmaları da kaçırıyor. EAR ise sürekli bir geometrik ölçü olduğu için
+   kırpmada keskin ve tutarlı bir düşüş veriyor.
+2. **Kalibrasyon penceresi kritik.** Bu veri setinde sabit eşik kalibreden biraz daha iyi çıktı.
+   Kök neden ölçüldü: eb8_04'te ilk 3 s'de kişi henüz kameraya düzgün bakmıyor; kalibrasyon açık göz
+   EAR'ını %37 düşük ölçüyor, eşik çok aşağıda kalıyor ve kırpmalar kaçıyor (recall 0.77).
+   Kalibrasyonu 10 s'ye uzatınca LOVO F1 0.879 → 0.903 oluyor (`results/calib_sensitivity.csv`).
+   Eyeblink8'deki 4 kişinin açık göz EAR'ı birbirine yakın (0.22–0.31) olduğu için sabit eşik burada
+   iyi çalışıyor. Kalibrasyonun asıl yararı farklı göz yapılarında: testlerdeki
+   `test_calibration_adapts_to_small_eyes` örneğinde açık göz EAR'ı 0.18 olan bir kişide sabit
+   eşik hiç kırpma bulamıyor, kalibre eşik buluyor. Canlı kullanımda kullanıcıya kalibrasyon
+   sırasında kameraya bakması söylendiği için bu sorun büyük ölçüde ortadan kalkar.
+3. **Varsayılanlar ölçüme göre seçildi:** oran 0.75 → 0.65 (F1 0.884 → 0.904; 0.55–0.70 arasında
+   F1 ≈ 0.90 olan geniş bir plato var). N=2 korundu: N=1 bu veride biraz daha iyi, ama canlı
+   webcam'deki tek karelik titremelere karşı N=2 daha güvenli.
+4. **Hata analizi:** FP'lerin çoğu **aşağı bakma** (üst kapak iner, EAR düşer; eb8_01 kare
+   7290–7400) ve **gülümserken gözlerin kısılması**ndan geliyor. FN'lerin çoğu ise yarım kırpmalar
+   (en düşük EAR ≈ 0.18–0.25) ve eşiği düşük kalan videolar.
+
+Tüm sayılar: `results/results.md`, `results/eval_grid.csv`, `results/lovo_cv.csv`,
+`results/per_video_best.csv`, `results/calib_sensitivity.csv`.
+
+## 5. Bilinen kısıtlar
+
+- **Bakış yönü:** aşağı bakmak EAR'ı kırpmaya benzer şekilde düşürür (en büyük FP kaynağı).
+  Baş pozu (pitch) ya da iris konumu ile düzeltilebilir.
+- **Yüz ifadesi:** gülümseme ve göz kısma EAR'ı düşürür.
+- **Yarım kırpmalar:** göz tam kapanmazsa EAR eşiğin altına inmeyebilir.
+- **Kalibrasyon varsayımı:** ilk saniyelerde kişinin gözü açık olmalı ve kameraya bakmalı.
+- **Kare hızı:** 30 fps'de bir kırpmanın kapalı kısmı 2–4 karedir; 15 fps'lik bir webcam'de N=2
+  kırpmaları kaçırabilir (`--consec-frames 1` deneyin).
+- **Veri seti küçük:** 4 kişi, ev ortamı, çoğunlukla gözlüksüz. Farklı ışık, gözlük ve
+  etnik köken için genelleme ölçülmedi.
+- **Webcam scripti** bu ortamda (kamerasız sunucu) çalıştırılamadı. Aynı işleme kodu
+  `run_video.py` ile videolarda doğrulandı.
+- Etiketler bir kırpmayı kapanmanın başından açılmanın sonuna kadar işaretliyor (~7–9 kare);
+  dedektör yalnızca eşik altı kareleri veriyor. Bu yüzden eşleştirme aralık çakışması + tolerans
+  ile yapılıyor, süre karşılaştırması yapılmıyor.
+
 
 ## Proje yapısı
 
