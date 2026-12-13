@@ -56,8 +56,19 @@ class DetectorConfig:
     max_missing_s: float = 0.5
     # Dakikadaki kırpma sayısı için kayan pencere (s).
     bpm_window_s: float = 60.0
-    # EAR sinyaline uygulanacak hareketli ortalama penceresi (kare, 1=kapalı).
-    smooth_window: int = 1
+
+
+@dataclass
+class LandmarkerConfig:
+    """MediaPipe FaceLandmarker ayarları."""
+
+    model_path: Path = MODEL_PATH
+    # Tek kişi izliyoruz; birden fazla yüz hesaplamayı yavaşlatır ve
+    # hangi yüzün EAR'ı olduğunu belirsizleştirir.
+    num_faces: int = 1
+    min_detection_confidence: float = 0.5
+    min_presence_confidence: float = 0.5
+    min_tracking_confidence: float = 0.5
 
 
 @dataclass
