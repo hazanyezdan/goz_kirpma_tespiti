@@ -50,7 +50,9 @@ class BlinkPipeline:
         self.base_cfg = cfg or DetectorConfig()
         # İfade filtresi (gülümseme / aşağı bakma) yalnızca EAR yönteminde anlamlı:
         # karar için normalize EAR gerekir. Açıksa MediaPipe'tan ifade skorları da istenir.
-        self.expr = ExpressionFilter() if (expression_filter and method == "EAR") else None
+        # "Uzun olay" sınırı uzun kapanma uyarısıyla aynı: ifadeyi tutarken uyarı da çıkmasın.
+        self.expr = (ExpressionFilter(held_s=self.base_cfg.long_closure_s)
+                     if (expression_filter and method == "EAR") else None)
         if self.expr is not None:
             lm_cfg = replace(lm_cfg or LandmarkerConfig(), output_blendshapes=True)
         self.suppressed: list[tuple[float, str]] = []  # (zaman, neden) — sayılmayan alarmlar
@@ -109,7 +111,7 @@ class BlinkPipeline:
         if in_episode:
             open_ear = self._open_ear()
             norm = sig / open_ear if sig is not None and open_ear > 0 else None
-        self.expr.update(smile, down, norm, in_episode)
+        self.expr.update(smile, down, norm, in_episode, t)
         kept = []
         for b in blinks:
             reason = self.expr.verdict()

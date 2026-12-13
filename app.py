@@ -76,8 +76,12 @@ def sidebar() -> Settings:
                         disabled=(method == "Haar" or mode == "fixed"))
     fixed = sb.slider("Sabit eşik (EAR)", 0.08, 0.30, DEFAULTS.fixed_threshold, 0.01,
                       disabled=(method == "Haar" or mode == "calibrated"))
-    n = sb.slider("Ardışık kapalı kare (N)", 1, 6, DEFAULTS.consec_frames,
-                  help="EAR en az N kare eşiğin altında kalıp tekrar açılırsa 1 kırpma sayılır.")
+    n = sb.slider("Ardışık kapalı kare (N)", 1, 8, DEFAULTS.consec_frames,
+                  help="Göz en az N kare art arda kapalı görünüp tekrar açılırsa 1 kırpma sayılır; "
+                       "daha kısa kapanmalar titreme sayılıp atılır. 30 fps'de normal bir kırpmada göz "
+                       "4–8 kare kapalı kalır: 1–3 arası çoğu kırpmayı sayar, 5 ve üstü hızlı "
+                       "kırpmaları kaçırmaya başlar. Canlı panelde son kırpmanın kaç kare sürdüğü ve "
+                       "N yüzünden sayılmayan kapanmalar görünür.")
     long_s = sb.slider("Uzun kapanma uyarısı (s)", 0.2, 2.0, DEFAULTS.long_closure_s, 0.1)
 
     cfg = DetectorConfig(threshold_mode=mode, fixed_threshold=fixed, threshold_ratio=ratio,
@@ -92,10 +96,11 @@ def sidebar() -> Settings:
     mirror = sb.checkbox("Görüntüyü aynala", value=True)
     expr_filter = sb.toggle(
         "😊 İfade filtresi (gülümseme / aşağı bakma)", value=False, disabled=(method == "Haar"),
-        help="Açıkken, göz kapanmadan hemen önce gülümseme ya da aşağı bakış varsa ve göz tam "
-             "kapanmadıysa kırpma sayılmaz, yorgunluk uyarısı verilmez. Eyeblink8'de yanlış "
-             "alarmları 55'ten 29'a indirip 383 gerçek kırpmanın 4'ünü kaçırıyor. Yalnızca canlı "
-             "kamerada çalışır; Haar yönteminde kullanılamaz.")
+        help="Açıkken: gülümserken gözün kısılması ya da aşağı bakarken kapağın inmesi kırpma "
+             "sayılmaz ve bunlar yorgunluk uyarısı vermez (görüntüde turuncu 'Sayılmadı' çıkar). "
+             "Göz gerçekten tam kapanırsa kırpma yine sayılır. Eyeblink8'de yanlış alarmları 55'ten "
+             "19'a indirip 408 kırpmadan 5'ini fazladan kaçırıyor. Yalnızca canlı kamerada çalışır; "
+             "Haar yönteminde kullanılamaz.")
     return Settings(method, cfg, mirror, "webrtc" if source.startswith("Tarayıcı") else "opencv",
                     expr_filter)
 
@@ -129,6 +134,11 @@ class LiveSnapshot:
     suppressed: int = 0                # ifade filtresinin saymadığı alarm sayısı
     since_suppressed: float = math.inf
     suppressed_reason: str = ""
+    n: int = 2                         # ayarlı N (ardışık kapalı kare)
+    last_blink_frames: int = 0         # son kırpmada göz kaç kare kapalı kaldı
+    short_rejected: int = 0            # N'ye ulaşmadığı için sayılmayan kısa kapanma sayısı
+    since_short: float = math.inf
+    last_short_frames: int = 0
 
 
 # --- Kare üstü görsel geri bildirim ------------------------------------------
@@ -137,6 +147,7 @@ class LiveSnapshot:
 
 BLINK_FLASH_S = 0.35     # kırpma anında yeşil çerçevenin görünme süresi
 SUPPRESS_FLASH_S = 1.0   # ifade filtresi alarm bastırınca turuncu çerçevenin süresi
+SHORT_FLASH_S = 0.6      # N'den kısa kapanmada sarı çerçevenin süresi
 
 
 @st.cache_resource
@@ -193,6 +204,8 @@ class LiveEngine:
         self._last_blink_t = -math.inf      # monotonic saat: son sayılan kırpma
         self._last_suppressed_t = -math.inf
         self._n_suppressed_seen = 0
+        self._last_short_t = -math.inf
+        self._n_short_seen = 0
         self._cmd: str | None = None
         self._t0 = time.monotonic()
         self._idx = 0
@@ -220,7 +233,7 @@ class LiveEngine:
                         self.pipe.close()
                     self.pipe = BlinkPipeline(self.cfg, self.method, expression_filter=self.expr_filter)
                     self._key, self._t0, self._idx = key, time.monotonic(), 0
-                    self._n_suppressed_seen = 0
+                    self._n_suppressed_seen = self._n_short_seen = 0
                 if self._cmd == "reset":
                     self.pipe.det.reset_counts()
                 elif self._cmd == "recalibrate":
@@ -235,6 +248,11 @@ class LiveEngine:
                 self._idx += 1
                 if blinks:
                     self._last_blink_t = now
+                sm = self.pipe.det.sm
+                if sm is not None and sm.short_rejected != self._n_short_seen:
+                    if sm.short_rejected > self._n_short_seen:
+                        self._last_short_t = now
+                    self._n_short_seen = sm.short_rejected
                 if len(self.pipe.suppressed) > self._n_suppressed_seen:
                     self._n_suppressed_seen = len(self.pipe.suppressed)
                     self._last_suppressed_t = now
@@ -264,6 +282,10 @@ class LiveEngine:
             reason = REASON_TR.get(self.pipe.suppressed[-1][1], "ifade")
             return draw_banner(draw_border(img, (0, 150, 255), 10), "Sayılmadı",
                                f"İfade filtresi: {reason}", color=(200, 110, 20))
+        if now - self._last_short_t < SHORT_FLASH_S and d.sm is not None and d.sm.last_short:
+            k = d.sm.last_short[1]
+            return draw_banner(draw_border(img, (0, 215, 255), 8), "Sayılmadı",
+                               f"Göz {k} kare kapalı kaldı, N = {d.cfg.consec_frames}", color=(150, 120, 0))
         return img
 
     def snapshot(self) -> LiveSnapshot:
@@ -292,6 +314,11 @@ class LiveEngine:
                 since_suppressed=time.monotonic() - self._last_suppressed_t,
                 suppressed_reason=(REASON_TR.get(self.pipe.suppressed[-1][1], "")
                                    if self.pipe.suppressed else ""),
+                n=d.cfg.consec_frames,
+                last_blink_frames=d.sm.last_blink_frames if d.sm else 0,
+                short_rejected=d.sm.short_rejected if d.sm else 0,
+                since_short=time.monotonic() - self._last_short_t,
+                last_short_frames=d.sm.last_short[1] if d.sm and d.sm.last_short else 0,
             )
 
     def close(self) -> None:
@@ -359,6 +386,9 @@ def render_live_panel(snap: LiveSnapshot, ph: dict) -> None:
                    "kalibrasyon: gözleriniz açık, normal bakın.")
     elif snap.since_suppressed < 1.5:
         alert.warning(f"😊 İfade filtresi: **{snap.suppressed_reason}** algılandı, kırpma sayılmadı.")
+    elif snap.since_short < 1.5:
+        alert.warning(f"Kısa kapanma: göz **{snap.last_short_frames} kare** kapalı kaldı, "
+                      f"**N = {snap.n}** olduğu için kırpma sayılmadı.")
     else:
         alert.success(f"Durum: **{'KAPALI' if snap.state == 'CLOSED' else 'AÇIK'}**")
 
@@ -367,10 +397,20 @@ def render_live_panel(snap: LiveSnapshot, ph: dict) -> None:
                unsafe_allow_html=True)
     c3, c4 = m.columns(2)
     c3.metric("Son kırpma süresi", f"{fmt(snap.last_duration * 1000, '.0f')} ms"
-              if not math.isnan(snap.last_duration) else "—")
-    c4.metric("Uzun kapanma", snap.long_count)
+              if not math.isnan(snap.last_duration) else "—",
+              help="Gözün kapalı kaldığı süre. Normal kırpma 100–400 ms.")
+    c4.metric("Uzun kapanma", snap.long_count, help="Uzun kapanma uyarısı süresini aşan kapanmalar.")
+    c5, c6 = m.columns(2)
+    c5.metric(f"Son kırpma (N = {snap.n})",
+              f"{snap.last_blink_frames} kare" if snap.blinks else "—",
+              help="Son sayılan kırpmada göz kaç kare art arda kapalı kaldı. "
+                   "Sayılması için en az N kare gerekir.")
+    c6.metric("N'den kısa, sayılmadı", snap.short_rejected,
+              help="Göz kapanıp N kareye ulaşmadan açıldığı için kırpma sayılmayan kısa kapanmalar "
+                   "(titreme ya da çok hızlı kırpma). N'yi büyütünce bu sayı artar.")
     calib = ("devam ediyor %" + f"{snap.calib_progress * 100:.0f}") if snap.calibrating else "tamam"
-    extra = (f" · ifade filtresi: **açık** ({snap.suppressed} alarm sayılmadı)" if snap.expr_filter else "")
+    extra = (f" · ifade filtresi: **açık** ({snap.suppressed} alarm sayılmadı)" if snap.expr_filter
+             else " · ifade filtresi: kapalı")
     m.caption(f"Kalibrasyon: **{calib}** · eşik: **{fmt(snap.threshold, '.3f')}** · "
               f"{snap.signal_name} · {snap.fps:.0f} fps{extra}")
     chart = live_chart(snap)

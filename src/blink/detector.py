@@ -68,6 +68,11 @@ class BlinkStateMachine:
         self.state = EyeState.OPEN
         self.blink_count = 0
         self._closed_count = 0
+        # N'nin etkisini arayüzde gösterebilmek için: son kırpmada göz kaç kare kapalı
+        # kaldı, N'ye ulaşamadığı için sayılmayan kısa kapanma kaç tane.
+        self.last_blink_frames = 0
+        self.short_rejected = 0
+        self.last_short: tuple[float, int] | None = None  # (zaman, kapalı kare sayısı)
         self._start_frame = self._last_closed_frame = -1
         self._start_t = self._last_closed_t = 0.0
         self._last_valid_t: float | None = None
@@ -137,6 +142,7 @@ class BlinkStateMachine:
         if self.state == EyeState.CLOSED:
             # Kapanma -> açılma döngüsü tamamlandı: 1 kırpma.
             self.blink_count += 1
+            self.last_blink_frames = self._closed_count
             duration = self._last_closed_t - self._start_t + self._dt
             blink = Blink(
                 blink_id=self.blink_count,
@@ -150,6 +156,9 @@ class BlinkStateMachine:
             self._reset_to_open()
             return blink
         # CLOSING'den açılma: N kareye ulaşmamış kısa düşüş -> gürültü, sayılmaz.
+        if self.state == EyeState.CLOSING:
+            self.short_rejected += 1
+            self.last_short = (t, self._closed_count)
         self._reset_to_open()
         return None
 
@@ -288,6 +297,8 @@ class BlinkDetector:
         self._t_first = None
         if self.sm is not None:
             self.sm.blink_count = 0
+            self.sm.short_rejected = 0
+            self.sm.last_short = None
 
     def restart_calibration(self) -> None:
         """Kalibrasyonu baştan başlatır (sabit eşik modunda etkisizdir).

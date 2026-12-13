@@ -214,19 +214,27 @@ streamlit run app.py          # tarayıcıda http://localhost:8501 açılır
 süresi, sabit eşik, N, uzun kapanma süresi, kamera kaynağı, *Kalibrasyonu yeniden başlat*,
 *Sayacı sıfırla*. Ayarlar hem canlı kamerada hem video analizinde geçerlidir.
 
-**İfade filtresi (yalnızca canlı kamera, varsayılan kapalı).** Kenar çubuğundaki *😊 İfade
-filtresi* açılınca MediaPipe'ın ifade skorları kullanılır. Göz kapalı göründüğünde, göz kapanmaya
-başlamadan **önceki ~0.5 s**'de gülümseme (`mouthSmile ≥ 0.4`) ya da aşağı bakış
-(`eyeLookDown ≥ 0.3`) varsa **ve göz tam kapanmadıysa** (normalize EAR ≥ 0.45) kırpma sayılmaz,
-yorgunluk uyarısı verilmez. Görüntüde turuncu "Sayılmadı" şeridi çıkar. Aşağı bakma kuralı ayrıca
-olay sırasında `eyeLookDown < 0.5` ister, çünkü gerçek kırpmada kapak inince bu skor yükselir.
-Kurallar `src/blink/expression.py` içinde.
+**Ardışık kapalı kare (N).** Göz en az N kare art arda kapalı görünüp açılırsa kırpma sayılır;
+daha kısa kapanma titreme sayılıp atılır. 30 fps'de normal bir kırpmada göz 4–8 kare kapalı kaldığı
+için N'yi 1–3 arasında değiştirmek sonucu az etkiler; 5 ve üstü hızlı kırpmaları kaçırmaya başlar.
+Canlı panelde son kırpmanın kaç kare sürdüğü ve N yüzünden sayılmayan kapanmalar
+(*N'den kısa, sayılmadı*) görünür; böyle bir kapanmada görüntüde sarı "Sayılmadı" şeridi çıkar.
 
-Eyeblink8'de (varsayılan ayar, 408 kırpma) filtre yanlış alarmları **55 → 29**'a indiriyor,
-gerçek kırpmalardan **4**'ünü kaçırıyor: P 0.874 → 0.929, R 0.939 → 0.929, F1 0.905 → 0.929.
-**Bu sayı iyimserdir:** eşikler aynı 8 videoya bakılarak seçildi ve ayrı bir test kümesinde
-ölçülmedi. Bu yüzden filtre varsayılan olarak kapalıdır ve Bölüm 4'teki tüm sonuçlar filtre
-kapalıyken ölçülmüştür.
+**İfade filtresi (yalnızca canlı kamera, varsayılan kapalı).** Kenar çubuğundaki *😊 İfade
+filtresi* açılınca MediaPipe'ın ifade skorları kullanılır. Göz kapalı göründüğünde:
+
+- **Gülümseme:** göz kapanmadan hemen önce ya da kapanırken `mouthSmile ≥ 0.5` ve göz tam
+  kapanmadıysa (sadece kısıldıysa: normalize EAR ≥ 0.35) → kırpma sayılmaz.
+- **Aşağı bakma:** göz yarı açık kaldıysa (normalize EAR ≥ 0.45) ve ya öncesinde aşağı bakış
+  varsa (`eyeLookDown ≥ 0.3`) ya da bakış ≥ 0.4 s aşağıda tutulduysa → kırpma sayılmaz.
+- Bu durumlar **yorgunluk uyarısı da vermez**. Göz gerçekten tam kapanırsa kırpma ve uyarı aynen
+  çalışır. Görüntüde turuncu "Sayılmadı" şeridi çıkar.
+
+Kurallar `src/blink/expression.py` içinde. Eyeblink8'de (varsayılan ayar, 408 kırpma) filtre yanlış
+alarmları **55 → 19**'a indiriyor, gerçek kırpmalardan **5**'ini fazladan kaçırıyor: P 0.874 → 0.952,
+R 0.939 → 0.926, F1 0.905 → 0.939. **Bu sayı iyimserdir:** eşikler aynı 8 videoya bakılarak seçildi.
+Bu yüzden filtre varsayılan olarak kapalıdır ve Bölüm 4'teki tüm sonuçlar filtre kapalıyken
+ölçülmüştür.
 
 **Notlar**
 - Algılama mantığı arayüzde tekrar yazılmadı. Canlı kamera ve video analizi
