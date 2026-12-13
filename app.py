@@ -7,7 +7,7 @@ Arayüz yalnızca gösterim katmanıdır: tüm algılama `src/blink` paketindeki
 BlinkPipeline / analyze_video / match_blinks ile yapılır (komut satırı
 scriptleriyle birebir aynı kod).
 
-Sekmeler: Canlı Kamera · Video Analizi · Sonuçlar · Yöntem
+Sekmeler: Canlı Kamera · Video Analizi
 """
 
 from __future__ import annotations
@@ -33,9 +33,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from blink.expression import REASON_TR  # noqa: E402
 from blink.config import (  # noqa: E402
-    DATA_DIR, LEFT_EYE_IDX, MODEL_PATH, RESULTS_DIR, RIGHT_EYE_IDX, DetectorConfig, EvalConfig,
+    DATA_DIR, LEFT_EYE_IDX, MODEL_PATH, RIGHT_EYE_IDX, DetectorConfig, EvalConfig,
 )
 from blink.metrics import match_blinks  # noqa: E402
+from blink.detector import EyeState  # noqa: E402
 from blink.pipeline import BlinkPipeline, VideoAnalysis, analyze_video  # noqa: E402
 
 st.set_page_config(page_title="Göz Kırpma Tespiti", page_icon="👁️", layout="wide")
@@ -60,47 +61,57 @@ class Settings:
 def sidebar() -> Settings:
     sb = st.sidebar
     sb.title("⚙️ Ayarlar")
-    method_label = sb.radio("Yöntem", ["EAR (MediaPipe)", "Haar Cascade (baseline)"],
-                            help="EAR: göz noktalarından geometrik oran. "
-                                 "Haar: klasik Viola-Jones göz dedektörü (karşılaştırma için).")
-    method = "EAR" if method_label.startswith("EAR") else "Haar"
 
+    sb.subheader("Yöntem")
+    method_label = sb.radio("Algılama yöntemi", ["EAR (MediaPipe)", "Haar Cascade (karşılaştırma)"],
+                            help="EAR: göz çevresindeki noktalardan gözün ne kadar açık olduğunu ölçer "
+                                 "(önerilen). Haar: eski bir yöntem, sadece karşılaştırma için.")
+    method = "EAR" if method_label.startswith("EAR") else "Haar"
+    expr_filter = sb.toggle(
+        "İfade filtresi (gülümseme / aşağı bakma)", value=False, disabled=(method == "Haar"),
+        help="Açıkken gülümseyince ya da aşağı bakınca gözün kısılması kırpma sayılmaz. "
+             "Göz tam kapanırsa yine sayılır. Sadece canlı kamerada çalışır.")
+
+    sb.subheader("Eşik ayarları")
     mode_label = sb.radio("Eşik modu", ["Kalibrasyon (kişiye özel)", "Sabit eşik"],
                           disabled=(method == "Haar"),
-                          help="Kalibrasyon: ilk saniyelerde açık göz EAR'ı ölçülür, "
-                               "eşik = oran × açık göz EAR. Haar yönteminde eşik sabittir (0 göz = kapalı).")
+                          help="Kalibrasyon: ilk saniyelerde açık gözünüz ölçülür ve eşik size göre "
+                               "ayarlanır (önerilen). Sabit: herkese aynı eşik.")
     mode = "calibrated" if mode_label.startswith("Kalibrasyon") else "fixed"
-    ratio = sb.slider("Eşik oranı (× açık göz EAR)", 0.40, 0.90, DEFAULTS.threshold_ratio, 0.05,
-                      disabled=(method == "Haar" or mode == "fixed"))
+    ratio = sb.slider("Eşik oranı", 0.40, 0.90, DEFAULTS.threshold_ratio, 0.05,
+                      disabled=(method == "Haar" or mode == "fixed"),
+                      help="Göz, açık hâlinin bu oranının altına inince 'kapalı' sayılır. "
+                           "Büyütürseniz daha çok kırpma yakalanır ama yanlış alarm da artar.")
     calib_s = sb.slider("Kalibrasyon süresi (s)", 1.0, 10.0, DEFAULTS.calib_seconds, 0.5,
-                        disabled=(method == "Haar" or mode == "fixed"))
-    fixed = sb.slider("Sabit eşik (EAR)", 0.08, 0.30, DEFAULTS.fixed_threshold, 0.01,
-                      disabled=(method == "Haar" or mode == "calibrated"))
+                        disabled=(method == "Haar" or mode == "fixed"),
+                        help="Başta açık gözünüzün ölçüleceği süre. Bu sürede kameraya normal bakın.")
+    fixed = sb.slider("Sabit eşik", 0.08, 0.30, DEFAULTS.fixed_threshold, 0.01,
+                      disabled=(method == "Haar" or mode == "calibrated"),
+                      help="Sabit eşik modunda kullanılır: göz açıklık değeri bunun altına "
+                           "inince göz 'kapalı' sayılır.")
     n = sb.slider("Ardışık kapalı kare (N)", 1, 8, DEFAULTS.consec_frames,
-                  help="Göz en az N kare art arda kapalı görünüp tekrar açılırsa 1 kırpma sayılır; "
-                       "daha kısa kapanmalar titreme sayılıp atılır. 30 fps'de normal bir kırpmada göz "
-                       "4–8 kare kapalı kalır: 1–3 arası çoğu kırpmayı sayar, 5 ve üstü hızlı "
-                       "kırpmaları kaçırmaya başlar. Canlı panelde son kırpmanın kaç kare sürdüğü ve "
-                       "N yüzünden sayılmayan kapanmalar görünür.")
-    long_s = sb.slider("Uzun kapanma uyarısı (s)", 0.2, 2.0, DEFAULTS.long_closure_s, 0.1)
+                  help="Kırpma sayılması için gözün en az kaç kare kapalı kalması gerektiği. "
+                       "Daha kısa kapanmalar titreme sayılır. Normal kırpma 4–8 kare sürer.")
+    long_s = sb.slider("Uzun kapanma uyarısı (s)", 0.20, 2.00, 0.40, 0.10, format="%.2f",
+                       help="Göz bu süreden uzun kapalı kalırsa yorgunluk uyarısı verilir.")
 
     cfg = DetectorConfig(threshold_mode=mode, fixed_threshold=fixed, threshold_ratio=ratio,
                          calib_seconds=calib_s, consec_frames=n, long_closure_s=long_s)
 
-    sb.divider()
-    sb.subheader("📷 Canlı kamera")
-    source = sb.radio("Kamera kaynağı", ["Tarayıcı (WebRTC)", "Sunucu kamerası (OpenCV)"],
-                      help="Tarayıcı: kameranız tarayıcıdan sunucuya akar (önerilen). "
-                           "Sunucu kamerası: uygulama kendi bilgisayarınızda çalışıyorsa, "
-                           "WebRTC bağlanamazsa yedek yol.")
-    mirror = sb.checkbox("Görüntüyü aynala", value=True)
-    expr_filter = sb.toggle(
-        "😊 İfade filtresi (gülümseme / aşağı bakma)", value=False, disabled=(method == "Haar"),
-        help="Açıkken: gülümserken gözün kısılması ya da aşağı bakarken kapağın inmesi kırpma "
-             "sayılmaz ve bunlar yorgunluk uyarısı vermez (görüntüde turuncu 'Sayılmadı' çıkar). "
-             "Göz gerçekten tam kapanırsa kırpma yine sayılır. Eyeblink8'de yanlış alarmları 55'ten "
-             "19'a indirip 408 kırpmadan 5'ini fazladan kaçırıyor. Yalnızca canlı kamerada çalışır; "
-             "Haar yönteminde kullanılamaz.")
+    sb.subheader("Kamera")
+    source = sb.radio("Kamera kaynağı", ["Tarayıcı (önerilen)", "Bilgisayar kamerası (yedek)"],
+                      help="Tarayıcı: kamera tarayıcı üzerinden açılır. Bilgisayar kamerası: "
+                           "tarayıcıda kamera açılmazsa kamerayı doğrudan açar (uygulama kendi "
+                           "bilgisayarınızda çalışıyorsa).")
+    mirror = sb.checkbox("Görüntüyü aynala", value=True, help="Görüntüyü ayna gibi gösterir.")
+    if sb.button("🔄 Kalibrasyonu yeniden başlat", width="stretch",
+                 help="Açık gözü yeniden ölçer ve sayacı sıfırlar. Kişi, ışık ya da kamera açısı "
+                      "değişince kullanın."):
+        st.session_state["live_cmd"] = "recalibrate"
+    if sb.button("0️⃣ Sayacı sıfırla", width="stretch",
+                 help="Kırpma sayacını sıfırlar; eşik korunur."):
+        st.session_state["live_cmd"] = "reset"
+    sb.caption("Bir ayar değişince canlı sayaç sıfırdan başlar.")
     return Settings(method, cfg, mirror, "webrtc" if source.startswith("Tarayıcı") else "opencv",
                     expr_filter)
 
@@ -180,6 +191,52 @@ def draw_banner(img: np.ndarray, text: str, sub: str = "", color=(29, 53, 87)) -
     return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
 
+STATE_TR = {EyeState.OPEN: "AÇIK", EyeState.CLOSING: "KAPANIYOR", EyeState.CLOSED: "KAPALI"}
+
+
+def draw_compact_overlay(img: np.ndarray, info, pipe: BlinkPipeline) -> np.ndarray:
+    """Canlı görüntü için sade çizim: göz çevresi + küçük "EAR / Durum" kutusu.
+
+    Kırpma sayısı kasıtlı olarak çizilmez; tek sayaç sağ paneldedir. (Komut
+    satırı ve video çıktıları src/blink/video.py'deki ayrıntılı çizimi kullanır.)
+    """
+    from PIL import Image, ImageDraw
+    det = pipe.det
+    closed = det.state == EyeState.CLOSED
+    if info.landmarks is not None:
+        color = (0, 0, 255) if closed else (0, 200, 0)
+        for idx_set in (LEFT_EYE_IDX, RIGHT_EYE_IDX):
+            pts = info.landmarks[list(idx_set)].astype(int)
+            cv2.polylines(img, [pts.reshape(-1, 1, 2)], True, color, 1, cv2.LINE_AA)
+    if pipe.method == "Haar" and info.haar_face is not None:
+        x, y, w, h = info.haar_face
+        cv2.rectangle(img, (x, y), (x + w, y + h), (0, 165, 255), 1)
+        for ex, ey, ew, eh in info.haar_eyes or []:
+            cv2.rectangle(img, (ex, ey), (ex + ew, ey + eh), (0, 165, 255), 1)
+
+    val = pipe.signal_of(info)
+    val_txt = "–" if val is None or math.isnan(val) else f"{val:.2f}"
+    if info.landmarks is None and pipe.method != "Haar":
+        state_txt, state_rgb = "yüz yok", (255, 210, 80)
+    elif det.calibrating:
+        state_txt, state_rgb = "kalibrasyon", (255, 210, 80)
+    else:
+        state_txt = STATE_TR.get(det.state, str(det.state.value))
+        state_rgb = (255, 90, 90) if closed else (255, 255, 255)
+    name = "EAR" if pipe.signal_name == "EAR" else "Skor"
+    h = img.shape[0]
+    f = _font(max(12, int(h * 0.036)))
+    line = int(h * 0.05)
+    bw, bh = int(h * 0.38), 2 * line + 10
+    box = img[6:6 + bh, 6:6 + bw]
+    box[:] = (box * 0.4).astype(img.dtype)
+    pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+    d = ImageDraw.Draw(pil)
+    d.text((14, 10), f"{name}: {val_txt}", font=f, fill=(255, 255, 255))
+    d.text((14, 10 + line), f"Durum: {state_txt}", font=f, fill=state_rgb)
+    return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
+
+
 def draw_border(img: np.ndarray, color_bgr: tuple, thickness: int = 14) -> np.ndarray:
     h, w = img.shape[:2]
     cv2.rectangle(img, (0, 0), (w - 1, h - 1), color_bgr, thickness)
@@ -191,7 +248,15 @@ class LiveEngine:
 
     NEDEN kilit: WebRTC kareleri ayrı bir thread'de işlenir, Streamlit ise ana
     thread'de durumu okur. Kilit olmadan yarım güncellenmiş durum okunabilir.
+
+    NEDEN tek motor: Tarayıcı oturumu başına tek bir LiveEngine vardır
+    (st.session_state). Görüntüdeki çizim ve sağ paneldeki sayaç aynı nesneden
+    okunur. Eskiden her WebRTC işleyicisi kendi motorunu kuruyordu; işleyici
+    yeniden kurulunca eski akış eski motoru (ör. 149) beslerken panel yeni motoru
+    (ör. 12) gösterebiliyordu. Şimdi aynı anda yalnızca bir akış (`owner`) sayar.
     """
+
+    OWNER_TIMEOUT_S = 1.0  # sahibi bu kadar süre kare göndermezse başka akış devralır
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -212,6 +277,8 @@ class LiveEngine:
         self._last_t = None
         self._fps = 0.0
         self.error: str | None = None
+        self._owner: object | None = None
+        self._owner_t = -math.inf
 
     def configure(self, cfg: DetectorConfig, method: str, mirror: bool, expr_filter: bool = False) -> None:
         with self.lock:
@@ -221,25 +288,49 @@ class LiveEngine:
         with self.lock:
             self._cmd = cmd
 
-    def process(self, img: np.ndarray) -> np.ndarray:
-        """Bir kareyi işler ve üzerine çizim yapılmış kareyi döndürür. Asla istisna fırlatmaz."""
+    def _restart(self) -> None:
+        """Her şeyi sıfırdan kurar: kalibrasyon, sayaç, filtre ve uyarı zamanlayıcıları."""
+        if self.pipe is not None:
+            self.pipe.close()
+        self.pipe = BlinkPipeline(self.cfg, self.method, expression_filter=self.expr_filter)
+        self._key = (self.cfg, self.method, self.expr_filter)
+        self._t0, self._idx, self._last_t, self._fps = time.monotonic(), 0, None, 0.0
+        self._n_suppressed_seen = self._n_short_seen = 0
+        self._last_blink_t = self._last_suppressed_t = self._last_short_t = -math.inf
+
+    def _reset_counts(self) -> None:
+        """Sayacı ve 'sayılmadı' sayaçlarını sıfırlar; eşik korunur."""
+        self.pipe.det.reset_counts()
+        self.pipe.suppressed.clear()
+        self._n_suppressed_seen = self._n_short_seen = 0
+        self._last_blink_t = self._last_suppressed_t = self._last_short_t = -math.inf
+
+    def process(self, img: np.ndarray, source: object = None) -> np.ndarray:
+        """Bir kareyi işler ve üzerine çizim yapılmış kareyi döndürür. Asla istisna fırlatmaz.
+
+        `source`: kareyi gönderen akış. Aynı anda iki akış gelirse yalnızca sahibi
+        sayılır; diğerinin karesi işlenmeden (sadece aynalanarak) geri döner.
+        """
         with self.lock:
             try:
                 if self.mirror:
                     img = cv2.flip(img, 1)
-                key = (self.cfg, self.method, self.expr_filter)
-                if self.pipe is None or key != self._key:
-                    if self.pipe is not None:
-                        self.pipe.close()
-                    self.pipe = BlinkPipeline(self.cfg, self.method, expression_filter=self.expr_filter)
-                    self._key, self._t0, self._idx = key, time.monotonic(), 0
-                    self._n_suppressed_seen = self._n_short_seen = 0
-                if self._cmd == "reset":
-                    self.pipe.det.reset_counts()
-                elif self._cmd == "recalibrate":
-                    self.pipe.det.restart_calibration()
-                self._cmd = None
                 now = time.monotonic()
+                if source is not self._owner:
+                    if now - self._owner_t < self.OWNER_TIMEOUT_S:
+                        return img          # başka bir akış zaten sayıyor
+                    if self._owner is not None or self.pipe is None:
+                        # Yeni akış (kamera yeniden başlatıldı): temiz başlangıç.
+                        self._restart()
+                    self._owner = source
+                self._owner_t = now
+                if self.pipe is None or (self.cfg, self.method, self.expr_filter) != self._key:
+                    self._restart()
+                if self._cmd == "reset":
+                    self._reset_counts()
+                elif self._cmd == "recalibrate":
+                    self._restart()     # yeni eşik + sayaç sıfır (görüntü ve panel birlikte)
+                self._cmd = None
                 if self._last_t is not None and now > self._last_t:
                     self._fps = 0.9 * self._fps + 0.1 / (now - self._last_t)
                 self._last_t = now
@@ -256,7 +347,7 @@ class LiveEngine:
                 if len(self.pipe.suppressed) > self._n_suppressed_seen:
                     self._n_suppressed_seen = len(self.pipe.suppressed)
                     self._last_suppressed_t = now
-                img = self._decorate(self.pipe.draw(img, info), info, now)
+                img = self._decorate(draw_compact_overlay(img, info, self.pipe), info, now)
                 self.error = None
             except FileNotFoundError as e:
                 self.error = str(e)
@@ -320,6 +411,12 @@ class LiveEngine:
                 since_short=time.monotonic() - self._last_short_t,
                 last_short_frames=d.sm.last_short[1] if d.sm and d.sm.last_short else 0,
             )
+
+    def release(self, source: object) -> None:
+        """Akış bittiğinde çağrılır: sahibi bıraktıysa başka akış hemen devralabilir."""
+        with self.lock:
+            if source is self._owner:
+                self._owner_t = -math.inf
 
     def close(self) -> None:
         with self.lock:
@@ -440,12 +537,12 @@ CAMERA_HELP = """
    (Chrome / Safari / Firefox) açın, tarayıcıyı kapatıp yeniden başlatın.
 5. **Adres:** tarayıcı kamerayı yalnızca `http://localhost:8501` ya da `https://` adreste açar.
    Başka bir bilgisayarın IP adresiyle (`http://192.168…`) açtıysanız kamera çalışmaz.
-6. **Yedek yol:** kenar çubuğunda **Kamera kaynağı → Sunucu kamerası (OpenCV)** seçin. Uygulama
+6. **Yedek yol:** kenar çubuğunda **Kamera kaynağı → Bilgisayar kamerası (yedek)** seçin. Uygulama
    kendi bilgisayarınızda çalışıyorsa kamerayı tarayıcı yerine doğrudan okur.
 """
 
 OPENCV_HELP = """
-**Sunucu kamerası açılamadı.** Olası nedenler:
+**Bilgisayar kamerası açılamadı.** Olası nedenler:
 - Kamera başka bir uygulamada açık (Zoom, Teams, tarayıcı sekmesi) → kapatın.
 - **macOS:** *Sistem Ayarları → Gizlilik ve Güvenlik → Kamera* → **Terminal**'i (ya da uygulamayı
   başlattığınız VS Code / iTerm'i) açın, terminali kapatıp `run.sh`'i yeniden çalıştırın.
@@ -475,21 +572,25 @@ def tab_live(s: Settings) -> None:
         try:
             from streamlit_webrtc import VideoProcessorBase, WebRtcMode, webrtc_streamer
         except ImportError:
-            st.warning("`streamlit-webrtc` kurulu değil; kenar çubuğundan **Sunucu kamerası** "
+            st.warning("`streamlit-webrtc` kurulu değil; kenar çubuğundan **Bilgisayar kamerası (yedek)** "
                        "seçeneğini kullanın ya da `pip install streamlit-webrtc` çalıştırın.")
             return
 
+        # Oturum başına TEK motor: işleyici (Processor) kaç kez kurulursa kurulsun
+        # hepsi aynı motoru kullanır; panel de aynı motoru okur.
+        shared = st.session_state.setdefault("live_engine", LiveEngine())
+
         class Processor(VideoProcessorBase):
             def __init__(self) -> None:
-                self.engine = LiveEngine()
+                self.engine = shared
 
             def recv(self, frame):
                 import av
-                img = self.engine.process(frame.to_ndarray(format="bgr24"))
+                img = self.engine.process(frame.to_ndarray(format="bgr24"), source=self)
                 return av.VideoFrame.from_ndarray(img, format="bgr24")
 
             def on_ended(self) -> None:
-                self.engine.close()
+                self.engine.release(self)
 
         with left:
             ctx = webrtc_streamer(
@@ -517,7 +618,7 @@ def tab_live(s: Settings) -> None:
                        "İlk 3 saniye kalibrasyon: kameraya normal bakın.")
             with st.expander("📷 Kamera açılmıyor mu?"):
                 st.markdown(CAMERA_HELP)
-        engine = ctx.video_processor.engine if ctx.video_processor else None
+        engine = shared if ctx.video_processor is not None else None
         if engine is None:
             render_live_panel(LiveSnapshot(), ph)
             if ctx.state.signalling:
@@ -530,7 +631,7 @@ def tab_live(s: Settings) -> None:
                     time.sleep(0.25)
                 ph["alert"].error("Kamera bağlantısı kurulamadı. Tarayıcının kamera iznini kontrol "
                                   "edin ve aşağıdaki **Kamera açılmıyor mu?** adımlarını deneyin. "
-                                  "Olmazsa kenar çubuğundan **Sunucu kamerası (OpenCV)** seçin.")
+                                  "Olmazsa kenar çubuğundan **Bilgisayar kamerası (yedek)** seçin.")
             else:
                 ph["alert"].info("Kamera kapalı. Soldaki **▶ Kamerayı başlat** butonuna basın. "
                                  "Basınca kırmızı bir hata çıkarsa soldaki **📷 Kamera açılmıyor mu?** "
@@ -769,269 +870,18 @@ def show_video_result(res: VideoAnalysis, out_video: Path | None, name: str,
 
 
 # =============================================================================
-# Sonuçlar
-# =============================================================================
-
-FAMILY_TR = {"EAR kalibre": "EAR – kalibre eşik", "EAR sabit": "EAR – sabit eşik", "Haar": "Haar Cascade"}
-
-
-def tab_results() -> None:
-    st.subheader("Eyeblink8 değerlendirme sonuçları")
-    if not (RESULTS_DIR / "best_settings.csv").exists():
-        st.info("Henüz değerlendirme yapılmamış. `python scripts/evaluate.py` çalıştırın.")
-        return
-    best = pd.read_csv(RESULTS_DIR / "best_settings.csv")
-    cv = pd.read_csv(RESULTS_DIR / "cv_results.csv") if (RESULTS_DIR / "cv_results.csv").exists() else None
-    grid = pd.read_csv(RESULTS_DIR / "eval_grid.csv")
-    idx = pd.read_csv(DATA_DIR / "labels" / "index.csv") if (DATA_DIR / "labels" / "index.csv").exists() else None
-    if idx is not None:
-        st.caption(f"{len(idx)} video · {int(idx.n_blinks.sum())} etiketli kırpma "
-                   f"({int(idx.n_partial.sum())} yarım) · tolerans {EvalConfig().tolerance_s} s · mikro ortalama")
-
-    policy = st.radio("Etiket politikası", ["all", "full_only"], horizontal=True,
-                      format_func=lambda p: "Tüm etiketler (ana sonuç)" if p == "all"
-                      else "Yarım kırpmalar hariç")
-    d = DEFAULTS
-    dflt = grid[(grid.policy == policy) & (grid.method == "EAR") & (grid["mode"] == "calibrated")
-                & np.isclose(grid.param, d.threshold_ratio) & (grid.N == d.consec_frames)]
-    rows = []
-    if len(dflt):
-        r = dflt.iloc[0]
-        rows.append({"Yöntem": "EAR – kalibre (varsayılan)", "Ayar": f"oran {r.param:.2f}, N={int(r.N)}",
-                     "TP": r.TP, "FP": r.FP, "FN": r.FN, "Precision": r.precision, "Recall": r.recall, "F1": r.F1})
-    for r in best[best.policy == policy].itertuples():
-        ayar = f"N={int(r.N)}" if r.family == "Haar" else (
-            f"oran {r.param:.2f}, N={int(r.N)}" if "kalibre" in r.family else f"eşik {r.param:.2f}, N={int(r.N)}")
-        rows.append({"Yöntem": FAMILY_TR[r.family] + " (en iyi)", "Ayar": ayar, "TP": r.TP, "FP": r.FP,
-                     "FN": r.FN, "Precision": r.precision, "Recall": r.recall, "F1": r.F1})
-    st.markdown("##### EAR vs Haar (tüm veri, en iyi ayarlar)")
-    st.dataframe(pd.DataFrame(rows).style.format({"Precision": "{:.3f}", "Recall": "{:.3f}", "F1": "{:.3f}",
-                                                  "TP": "{:.0f}", "FP": "{:.0f}", "FN": "{:.0f}"})
-                 .background_gradient(subset=["F1"], cmap="Greens", vmin=0.2, vmax=1.0),
-                 width="stretch", hide_index=True)
-
-    if cv is not None:
-        _render_cv(cv, policy)
-    _render_default_choice()
-
-    figs = RESULTS_DIR / "figures"
-    c1, c2 = st.columns(2)
-    if (figs / "ear_vs_haar_per_video.png").exists():
-        c1.image(str(figs / "ear_vs_haar_per_video.png"), caption="Video bazında F1: EAR vs Haar")
-    if (figs / "ear_distribution.png").exists():
-        c2.image(str(figs / "ear_distribution.png"), caption="Açık göz ve kırpma EAR dağılımı")
-    if (figs / "f1_heatmap.png").exists():
-        st.markdown("##### Eşik taraması")
-        st.image(str(figs / "f1_heatmap.png"), caption="F1: eşik (oran / sabit) × N")
-    if (RESULTS_DIR / "calib_sensitivity.csv").exists():
-        st.markdown("##### Kalibrasyon süresi duyarlılığı")
-        cs = pd.read_csv(RESULTS_DIR / "calib_sensitivity.csv").rename(columns={
-            "calib_seconds": "kalibrasyon (s)", "default_F1": "varsayılan ayar F1",
-            "best_param": "en iyi oran", "best_N": "en iyi N", "best_F1": "en iyi F1",
-            "LOVO_F1": "LOVO F1", "LOSO_F1": "LOSO F1", "LOSO_worst_subject_F1": "LOSO en kötü kişi F1"})
-        fmts = {c: "{:.3f}" for c in cs.columns} | {"kalibrasyon (s)": "{:g}", "en iyi N": "{:d}",
-                                                     "en iyi oran": "{:.2f}"}
-        st.dataframe(cs.style.format(fmts), width="stretch", hide_index=True)
-        st.caption("Uzun kalibrasyon açık göz EAR'ını daha iyi tahmin eder; 3 s kullanım kolaylığı için seçildi.")
-    ears = sorted(figs.glob("ear_time_*.png"))
-    if ears:
-        st.markdown("##### EAR – zaman grafikleri (etiketli kırpmalar işaretli)")
-        pick = st.selectbox("Video", [p.stem.replace("ear_time_", "") for p in ears])
-        st.image(str(figs / f"ear_time_{pick}.png"))
-    if (RESULTS_DIR / "per_video_best.csv").exists():
-        with st.expander("Video bazında ayrıntılı tablo"):
-            st.dataframe(pd.read_csv(RESULTS_DIR / "per_video_best.csv").style.format(precision=3),
-                         width="stretch", hide_index=True)
-    _render_paper_comparison()
-    _render_error_analysis()
-
-
-def _render_cv(cv: pd.DataFrame, policy: str) -> None:
-    """LOVO ve LOSO'yu ayrı tablolarda gösterir.
-
-    Eyeblink8'de 8 video 4 kişiye aittir (her kişiden 2 video). LOVO'da test videosunun
-    sahibi eğitimde de bulunur; LOSO bu sızıntıyı kaldırdığı için yeni kullanıcıya daha
-    dürüst bir tahmindir.
-    """
-    fmt = {"precision": "{:.3f}", "recall": "{:.3f}", "F1": "{:.3f}", "en kötü kat F1": "{:.3f}"}
-    for name, title, note in [
-        ("LOVO", "Video-dışarıda-bırak (LOVO)",
-         "Ayar 7 videoda seçilip 8. videoda ölçülür (8 kat). Test videosunun sahibinin diğer videosu "
-         "eğitimde olduğu için iyimser olabilir."),
-        ("LOSO", "Kişi-dışarıda-bırak (LOSO)",
-         "Ayar 3 kişinin 6 videosunda seçilip 4. kişinin 2 videosunda ölçülür (4 kat). Hiç görülmemiş "
-         "bir kullanıcıdaki başarıyı en dürüst biçimde tahmin eder."),
-    ]:
-        d = cv[(cv.cv == name) & (cv.policy == policy)].assign(Yöntem=lambda x: x.family.map(FAMILY_TR))
-        if d.empty:
-            continue
-        st.markdown(f"##### {title}")
-        st.dataframe(d[["Yöntem", "TP", "FP", "FN", "precision", "recall", "F1", "worst_fold_F1",
-                        "chosen_settings"]]
-                     .rename(columns={"worst_fold_F1": "en kötü kat F1",
-                                      "chosen_settings": "katlarda seçilen ayarlar (oran-eşik/N)"})
-                     .style.format(fmt), width="stretch", hide_index=True)
-        st.caption(note)
-    folds = RESULTS_DIR / "cv_folds.csv"
-    if folds.exists():
-        with st.expander("LOSO katları (kişi bazında)"):
-            f = pd.read_csv(folds)
-            f = f[(f.cv == "LOSO") & (f.policy == policy)].assign(Yöntem=lambda x: x.family.map(FAMILY_TR))
-            st.dataframe(f[["Yöntem", "group", "chosen_param", "chosen_N", "TP", "FP", "FN", "precision",
-                            "recall", "F1"]].rename(columns={"group": "test kişisi", "chosen_param": "seçilen",
-                                                             "chosen_N": "N"})
-                         .style.format({"seçilen": "{:.2f}", "precision": "{:.3f}", "recall": "{:.3f}",
-                                        "F1": "{:.3f}"}), width="stretch", hide_index=True)
-
-
-def _render_default_choice() -> None:
-    """Varsayılan ayarın neden seçildiğini kişi bazında sağlamlık tablosuyla açıklar."""
-    path = RESULTS_DIR / "subject_robustness.csv"
-    if not path.exists():
-        return
-    st.markdown("##### Varsayılan ayar neden seçildi?")
-    d = DEFAULTS
-    st.markdown(
-        f"- **Kalibre mod:** sabit eşik tüm veride biraz daha iyi, ama LOSO'da en kötü kişide daha zayıf "
-        f"(0.720'ye karşı 0.773). Göz yapısı farklı yeni bir kullanıcıya kalibrasyon daha iyi uyum sağlar.\n"
-        f"- **Oran {d.threshold_ratio:.2f}:** N={d.consec_frames} sabitken **en kötü kişinin F1'ini** en yükseğe "
-        f"çıkaran oran. Ortalamayı değil en kötü kişiyi korumak, yeni kullanıcıda sürprizi azaltır.\n"
-        f"- **N={d.consec_frames}:** N=1 tüm veride aynı F1'i veriyor, ancak webcam'de tek karelik landmark "
-        f"titremesini kırpma saymamak için 2 kare istenir.\n"
-        "- Seçim tüm veriyle yapıldığından gerçekçi beklenti **LOSO F1**'dir, aşağıdaki tablodaki değil.")
-    r = pd.read_csv(path)
-    r = r[r["mode"] == "calibrated"].sort_values("subject_min_F1", ascending=False).head(8)
-    cols = ["param", "N", "precision", "recall", "F1", "subject_min_F1"] + [c for c in r.columns
-                                                                           if c.startswith("F1_K")]
-    r = r[cols].rename(columns={"param": "oran", "subject_min_F1": "en kötü kişi F1"})
-    st.dataframe(r.style.format({c: "{:.3f}" for c in r.columns if c not in ("oran", "N")} | {"oran": "{:.2f}"})
-                 .apply(lambda row: ["background-color: #d8f3dc"
-                                     if np.isclose(row["oran"], d.threshold_ratio) and row["N"] == d.consec_frames
-                                     else "" for _ in row], axis=1),
-                 width="stretch", hide_index=True)
-    st.caption("Kalibre mod, en kötü kişi F1'ine göre ilk 8 ayar. Yeşil satır: varsayılan.")
-
-
-def _render_paper_comparison() -> None:
-    """Soukupová & Čech (2016) ile karşılaştırma; yalnızca kaynakta doğrulanan sayılar."""
-    path = RESULTS_DIR / "paper_comparison.csv"
-    if not path.exists():
-        return
-    st.markdown("##### Soukupová & Čech (2016) ile karşılaştırma (Eyeblink8)")
-    p = pd.read_csv(path)
-    # Makale satırlarında "bizim protokol" sütunu yok: boş hücre "None" değil "–" görünsün.
-    p = p.rename(columns={"F1_bizim_protokol": "F1 (bizim protokol, ±0.2 s)"})
-    for c in ["precision", "recall", "F1", "F1 (bizim protokol, ±0.2 s)"]:
-        p[c] = p[c].map(lambda v: "–" if pd.isna(v) else f"{v:.3f}")
-    st.dataframe(p, width="stretch", hide_index=True)
-    st.caption(
-        "Makale sayıları: Soukupová (2016), teknik rapor CTU-CMP-2016-05, Tablo 5.1 (Eyeblink8, "
-        "Intraface landmark). Bizim P/R/F1 aynı protokolle hesaplandı: IoU > 0.2 olan çiftler, IoU'ya "
-        "göre birebir eşleştirme. Landmark dedektörü, etiket sayısı (394'e karşı 408) ve eşik "
-        "seçimi farklı olduğundan karşılaştırma yalnızca açıklayıcıdır.")
-
-
-def _render_error_analysis() -> None:
-    """Yanlış alarm / kaçırma nedenleri ve örnek kareler (scripts/analyze_errors.py)."""
-    ea = RESULTS_DIR / "error_analysis"
-    if not (ea / "summary.csv").exists():
-        return
-    st.markdown("##### Hata analizi (varsayılan ayar)")
-    st.dataframe(pd.read_csv(ea / "summary.csv").style.format({"oran_%": "{:.1f}"}),
-                 width="stretch", hide_index=True)
-    st.caption("Nedenler MediaPipe blendshape skorlarıyla atandı: mouthSmile ≥ 0.5 → gülümseme, "
-               "eyeLookDown ≥ 0.3 → aşağı bakma. Örneklerde sol kare 1.5 s önceki normal hâl, sağ kare alarm anı.")
-    imgs = [("fp_gulumseme.png", "Gülümseme: yanaklar alt göz kapağını iter"),
-            ("fp_asagi_bakma.png", "Aşağı bakma: üst kapak iner (içecek / göz ovma da bu grupta)"),
-            ("fp_diger.png", "Diğer yanlış alarmlar"),
-            ("fn_ornekler.png", "Kaçırılan kırpmalar: en kapalı kare")]
-    pick = st.selectbox("Örnek kareler", [c for f, c in imgs if (ea / f).exists()])
-    st.image(str(ea / dict((c, f) for f, c in imgs)[pick]))
-
-
-# =============================================================================
-# Yöntem
-# =============================================================================
-
-STATE_DOT = """
-digraph {
-  rankdir=LR; bgcolor="transparent";
-  node [shape=circle, style=filled, fontname="Helvetica", fontsize=12, width=1.1, fixedsize=true];
-  OPEN    [fillcolor="#a8dadc", label="OPEN\\naçık"];
-  CLOSING [fillcolor="#ffe8a1", label="CLOSING\\nkapanıyor"];
-  CLOSED  [fillcolor="#f4a5a5", label="CLOSED\\nkapalı"];
-  edge [fontname="Helvetica", fontsize=10];
-  OPEN -> CLOSING [label="EAR < eşik"];
-  CLOSING -> CLOSING [label="EAR < eşik\\nsayaç < N"];
-  CLOSING -> CLOSED [label="sayaç ≥ N"];
-  CLOSING -> OPEN [label="EAR ≥ eşik\\n(gürültü, sayılmaz)"];
-  CLOSED -> CLOSED [label="EAR < eşik\\n(süre > 0.4 s → uyarı)"];
-  CLOSED -> OPEN [label="EAR ≥ eşik\\n+1 KIRPMA", color="#2a9d8f", fontcolor="#2a9d8f", penwidth=2];
-}
-"""
-
-
-def tab_method() -> None:
-    st.subheader("Yöntem: Eye Aspect Ratio (EAR) + durum makinesi")
-    st.markdown("**1) Yüz noktaları.** Her karede MediaPipe FaceLandmarker (Tasks API) yüzde 478 nokta "
-                "bulur. Her göz için 6 nokta kullanılır.")
-    c1, c2 = st.columns([3, 2], gap="large")
-    if (ROOT / "assets" / "eye_schema.png").exists():
-        c1.image(str(ROOT / "assets" / "eye_schema.png"), caption="EAR şeması: açık ve kapalı göz")
-    if (RESULTS_DIR / "index_check" / "eye_indices.png").exists():
-        c2.image(str(RESULTS_DIR / "index_check" / "eye_indices.png"),
-                 caption="Gerçek görüntüde MediaPipe göz noktaları (Eyeblink8)")
-    st.markdown("**2) Eye Aspect Ratio** (Soukupová & Čech, 2016)")
-    st.latex(r"\mathrm{EAR} = \frac{\lVert p_2 - p_6 \rVert + \lVert p_3 - p_5 \rVert}{2\,\lVert p_1 - p_4 \rVert}")
-    st.markdown(
-        "- Pay iki **dikey** göz açıklığıdır: göz kapanınca ~0'a iner.\n"
-        "- Payda **yatay** genişliktir: kırpmada değişmez. Payda iki mesafe olduğu için 2 ile çarpılır.\n"
-        "- Oran olduğundan kameraya uzaklıktan ve baş eğiminden bağımsızdır. İki gözün **ortalaması** "
-        "kullanılır.\n"
-        "- Mesafeler piksel cinsinden hesaplanır (normalize koordinatlar 4:3 görüntüde oranı bozar).")
-    st.table(pd.DataFrame({"Göz": ["Sol (kişinin)", "Sağ (kişinin)"],
-                           **{f"p{i + 1}": [LEFT_EYE_IDX[i], RIGHT_EYE_IDX[i]] for i in range(6)}}).set_index("Göz"))
-    st.caption("İndeks doğrulaması: resmi MediaPipe göz konturunda ✔ · geometrik sıra 1420/1420 kare ✔ · "
-               "elle işaretli göz köşelerine ortalama uzaklık 1.78 px (göz genişliği ≈ 26 px).")
-
-    st.markdown("**3) Kalibrasyon.** İlk ~3 s'de açık göz EAR'ı ölçülür (en düşük %20 atılır, kırpmalar "
-                "ortalamayı düşürmesin) ve **eşik = oran × açık göz EAR** alınır. Böylece göz yapısı "
-                f"farklı kişilere uyum sağlanır. Varsayılan oran {DEFAULTS.threshold_ratio:.2f} (Eyeblink8'de kişi bazında en kötü "
-                "sonucu iyileştirecek biçimde seçildi).")
-    st.markdown("**4) Durum makinesi.** EAR **en az N ardışık kare** eşiğin altında kalıp tekrar açılırsa "
-                "1 kırpma sayılır. Tek karelik titremeler elenir, bir kırpma iki kez sayılmaz. "
-                "Yüz bulunamayan kareler durumu değiştirmez.")
-    st.graphviz_chart(STATE_DOT, width="stretch")
-    st.markdown("**5) Baseline: Haar Cascade.** Yüz bulunur, yüzün üst kısmında `haarcascade_eye` ile "
-                "göz aranır. Kaskad açık gözü tanıdığı için *yüz var ama göz yok = kapalı* kabul edilir. "
-                "Bu sinyal **aynı durum makinesine** verilir; fark yalnızca sinyal kalitesinden gelir.")
-    with st.expander("Kaynaklar"):
-        st.markdown(
-            "- T. Soukupová, J. Čech. *Real-Time Eye Blink Detection using Facial Landmarks.* CVWW 2016.\n"
-            "- T. Drutarovsky, A. Fogelton. *Eye Blink Detection Using Variance of Motion Vectors.* "
-            "ECCV Workshops 2014 (Eyeblink8 veri seti).\n"
-            "- MediaPipe Face Landmarker — ai.google.dev/edge/mediapipe\n"
-            "- P. Viola, M. Jones. *Rapid Object Detection using a Boosted Cascade of Simple Features.* CVPR 2001.")
-
-
-# =============================================================================
 # Ana sayfa
 # =============================================================================
 
 def main() -> None:
     s = sidebar()
     st.title("👁️ Otomatik Göz Kırpma Tespiti")
-    st.caption("MediaPipe FaceLandmarker + Eye Aspect Ratio (EAR) · Haar Cascade karşılaştırması · "
-               "Görüntü İşleme dersi projesi")
-    tabs = st.tabs(["📷 Canlı Kamera", "🎞️ Video Analizi", "📊 Sonuçlar", "📐 Yöntem"])
-    # NOT: Canlı sekme bir döngüde bekleyebildiği için en sona çizilir; diğer
-    # sekmelerin içeriği o döngüden önce hazır olur.
+    st.caption("Kameranızı açın, göz kırpmalarınız otomatik sayılsın.")
+    tabs = st.tabs(["📷 Canlı Kamera", "🎞️ Video Analizi"])
+    # NOT: Canlı sekme bir döngüde bekleyebildiği için en sona çizilir; video
+    # sekmesinin içeriği o döngüden önce hazır olur.
     with tabs[1]:
         tab_video(s)
-    with tabs[2]:
-        tab_results()
-    with tabs[3]:
-        tab_method()
     with tabs[0]:
         tab_live(s)
 

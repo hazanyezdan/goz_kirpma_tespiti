@@ -178,7 +178,7 @@ streamlit run app.py
 
 - Streamlit'te **Canlı Kamera** sekmesinde *Kamerayı başlat*'a basın ve tarayıcının kamera
   iznine **İzin ver** deyin. Tarayıcı kamerası yalnızca `localhost` ya da HTTPS üzerinden çalışır.
-- Tarayıcı kamerası bağlanmazsa kenar çubuğundan **Kamera kaynağı → Sunucu kamerası (OpenCV)**
+- Tarayıcı kamerası bağlanmazsa kenar çubuğundan **Kamera kaynağı → Bilgisayar kamerası (yedek)**
   seçin. Bu yol `run_webcam.py` ile aynı şekilde bilgisayarın kamerasını doğrudan okur.
 - Bilgisayar internete bağlı değilse STUN sunucusunu kapatın:
   macOS `BLINK_STUN="" streamlit run app.py`, Windows PowerShell
@@ -205,14 +205,21 @@ streamlit run app.py          # tarayıcıda http://localhost:8501 açılır
 
 | Sekme | İçerik |
 |---|---|
-| 📷 **Canlı Kamera** | Tarayıcı kamerası (WebRTC). Göz noktaları ve kontur (açık: yeşil, kapalı: kırmızı), **büyük kırpma sayacı**, kırpma anında yeşil çerçeve, kalibrasyon sırasında görüntü üstünde **"Kameraya bakın, 3 sn"** geri sayımı, kırpma/dk, son kırpma süresi, son 10 sn'lik canlı EAR grafiği ve eşik çizgisi, uzun kapanmada **yorgunluk uyarısı**, isteğe bağlı **ifade filtresi**, kamera açılmazsa Türkçe yardım |
+| 📷 **Canlı Kamera** | Tarayıcı kamerası (WebRTC). Göz konturu (açık: yeşil, kapalı: kırmızı) ve görüntü üstünde küçük bir **EAR / Durum** kutusu, sağ panelde **büyük kırpma sayacı**, kırpma anında yeşil çerçeve, kalibrasyon sırasında görüntü üstünde **"Kameraya bakın, 3 sn"** geri sayımı, kırpma/dk, son kırpma süresi, son 10 sn'lik canlı EAR grafiği ve eşik çizgisi, uzun kapanmada **yorgunluk uyarısı**, isteğe bağlı **ifade filtresi**, kamera açılmazsa Türkçe yardım |
 | 🎞️ **Video Analizi** | Video yükle (ya da Eyeblink8 örneği seç) → ilerleme çubuğu → kırpma tablosu, yakınlaştırılabilir EAR-zaman grafiği (tespitler ve etiketler işaretli), işaretli çıktı video, CSV/video indirme. Etiket CSV'si verilirse precision/recall/F1 |
-| 📊 **Sonuçlar** | `results/` içindeki değerlendirme: EAR vs Haar, LOVO ve LOSO çapraz doğrulama (ayrı tablolar), varsayılan ayarın gerekçesi (kişi bazında F1), eşik taraması, kalibrasyon duyarlılığı, EAR-zaman grafikleri, Soukupová & Čech (2016) karşılaştırması, yanlış alarm analizi ve örnek kareler |
-| 📐 **Yöntem** | EAR formülü, göz noktası şeması, gerçek görüntüde noktalar, durum makinesi diyagramı, Haar baseline (sunum için) |
 
-**Kenar çubuğu:** yöntem (EAR / Haar), eşik modu (kalibrasyon / sabit), eşik oranı, kalibrasyon
-süresi, sabit eşik, N, uzun kapanma süresi, kamera kaynağı, *Kalibrasyonu yeniden başlat*,
-*Sayacı sıfırla*. Ayarlar hem canlı kamerada hem video analizinde geçerlidir.
+Değerlendirme sonuçları bu README'nin 4. bölümünde ve `results/` klasöründedir; arayüz sade
+tutulmak için yalnızca bu iki sekmeyi içerir.
+
+**Kenar çubuğu** üç gruptadır. Her ayarın yanındaki (?) kısa bir açıklama gösterir.
+- **Yöntem:** EAR / Haar, ifade filtresi.
+- **Eşik ayarları:** eşik modu (kalibrasyon / sabit), eşik oranı, kalibrasyon süresi, sabit
+  eşik, N, uzun kapanma uyarısı (varsayılan 0.40 s).
+- **Kamera:** kamera kaynağı, aynalama, *Kalibrasyonu yeniden başlat* (eşik yeniden ölçülür,
+  sayaç sıfırlanır), *Sayacı sıfırla*.
+
+Ayarlar hem canlı kamerada hem video analizinde geçerlidir. Canlı kamerada kırpma sayısı tek bir
+yerde, sağ paneldedir.
 
 **Ardışık kapalı kare (N).** Göz en az N kare art arda kapalı görünüp açılırsa kırpma sayılır;
 daha kısa kapanma titreme sayılıp atılır. 30 fps'de normal bir kırpmada göz 4–8 kare kapalı kaldığı
@@ -220,7 +227,7 @@ için N'yi 1–3 arasında değiştirmek sonucu az etkiler; 5 ve üstü hızlı 
 Canlı panelde son kırpmanın kaç kare sürdüğü ve N yüzünden sayılmayan kapanmalar
 (*N'den kısa, sayılmadı*) görünür; böyle bir kapanmada görüntüde sarı "Sayılmadı" şeridi çıkar.
 
-**İfade filtresi (yalnızca canlı kamera, varsayılan kapalı).** Kenar çubuğundaki *😊 İfade
+**İfade filtresi (yalnızca canlı kamera, varsayılan kapalı).** Kenar çubuğundaki *İfade
 filtresi* açılınca MediaPipe'ın ifade skorları kullanılır. Göz kapalı göründüğünde:
 
 - **Gülümseme:** göz kapanmadan hemen önce ya da kapanırken `mouthSmile ≥ 0.5` ve göz tam
@@ -242,7 +249,7 @@ Bu yüzden filtre varsayılan olarak kapalıdır ve Bölüm 4'teki tüm sonuçla
 - Tarayıcı kamerası yalnızca `localhost` ya da HTTPS üzerinden açılır (tarayıcı güvenlik kuralı).
   Uygulama başka bir makinede çalışıyorsa bağlantı için STUN sunucusu kullanılır (varsayılan:
   Google STUN; `BLINK_STUN=""` ile kapatılır, `BLINK_STUN="stun:..."` ile değiştirilir).
-- WebRTC bağlanamazsa kenar çubuğundan **Sunucu kamerası (OpenCV)** seçilebilir. Bu yedek yol,
+- WebRTC bağlanamazsa kenar çubuğundan **Bilgisayar kamerası (yedek)** seçilebilir. Bu yedek yol,
   uygulamanın çalıştığı bilgisayarın kamerasını OpenCV döngüsü + `st.image` ile gösterir.
 - Kamera yoksa, izin verilmezse ya da yüz bulunamazsa uygulama çökmez; açıklayıcı mesaj gösterir.
 
@@ -260,14 +267,6 @@ için uyarı tetikleniyor. Bu, Bölüm 5'teki "yüz ifadesi" kısıtının canl�
 **Video Analizi** (Eyeblink8 eb8_09, etiketlerle karşılaştırma: F1 0.976):
 
 ![Video analizi](docs/screenshots/2_video_analizi.png)
-
-**Sonuçlar:**
-
-![Sonuçlar](docs/screenshots/3_sonuclar.png)
-
-**Yöntem:**
-
-![Yöntem](docs/screenshots/4_yontem.png)
 
 ### 3.2 Komut satırı
 
@@ -644,7 +643,7 @@ src/blink/
   video.py          kare işleme, H.264 video yazımı, ekran çizimi
   pipeline.py       BlinkPipeline (canlı) + analyze_video (dosya); arayüz ve scriptler ortak kullanır
   expression.py     ifade filtresi (gülümseme / aşağı bakma), yalnızca canlı kamerada
-app.py              Streamlit arayüzü (4 sekme)
+app.py              Streamlit arayüzü (2 sekme: Canlı Kamera, Video Analizi)
 run.bat, run.sh     tek komutla kurulum + başlatma (Windows / macOS-Linux)
 scripts/
   download_model.py, download_dataset.py, convert_labels.py,
