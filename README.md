@@ -205,7 +205,7 @@ streamlit run app.py          # tarayıcıda http://localhost:8501 açılır
 
 | Sekme | İçerik |
 |---|---|
-| 📷 **Canlı Kamera** | Tarayıcı kamerası (WebRTC). Göz konturu (açık: yeşil, kapalı: kırmızı) ve görüntü üstünde küçük bir **EAR / Durum** kutusu, sağ panelde **büyük kırpma sayacı**, kırpma anında yeşil çerçeve, kalibrasyon sırasında görüntü üstünde **"Kameraya bakın, 3 sn"** geri sayımı, kırpma/dk, son kırpma süresi, son 10 sn'lik canlı EAR grafiği ve eşik çizgisi, uzun kapanmada **yorgunluk uyarısı**, isteğe bağlı **ifade filtresi**, kamera açılmazsa Türkçe yardım |
+| 📷 **Canlı Kamera** | Tarayıcı kamerası (WebRTC). Göz konturu (açık: pembe, kapalı: koyu fuşya) ve görüntü üstünde küçük bir **EAR / Durum** kutusu, sağ panelde **büyük kırpma sayacı**, kırpma anında kenarlarda pembe parıltı, kalibrasyon sırasında görüntü üstünde **"Kameraya bakın, 3 sn"** geri sayımı, kırpma/dk, son kırpma süresi, son 10 sn'lik canlı EAR grafiği ve eşik çizgisi, uzun kapanmada **yorgunluk uyarısı**, isteğe bağlı **ifade filtresi**, kamera açılmazsa Türkçe yardım |
 | 🎞️ **Video Analizi** | Video yükle (ya da Eyeblink8 örneği seç) → ilerleme çubuğu → kırpma tablosu, yakınlaştırılabilir EAR-zaman grafiği (tespitler ve etiketler işaretli), işaretli çıktı video, CSV/video indirme. Etiket CSV'si verilirse precision/recall/F1 |
 
 Değerlendirme sonuçları bu README'nin 4. bölümünde ve `results/` klasöründedir; arayüz sade
@@ -221,11 +221,16 @@ tutulmak için yalnızca bu iki sekmeyi içerir.
 Ayarlar hem canlı kamerada hem video analizinde geçerlidir. Canlı kamerada kırpma sayısı tek bir
 yerde, sağ paneldedir.
 
+**Görünüm.** Açık, pastel pembe bir tema kullanılır (`.streamlit/config.toml` + `app.py`'deki
+`THEME_CSS`). Yazı rengi koyu mürdüm; zemine kontrastı ~12:1, açıklama yazılarında ~7:1, yani
+projeksiyonda da okunur. Yazı tipi Nunito, Google Fonts'tan yüklenir; internet yoksa varsayılan
+yazı tipine düşer. Uzun kapanma uyarısı mercan, "Sayılmadı" şeridi şeftali renklidir.
+
 **Ardışık kapalı kare (N).** Göz en az N kare art arda kapalı görünüp açılırsa kırpma sayılır;
 daha kısa kapanma titreme sayılıp atılır. 30 fps'de normal bir kırpmada göz 4–8 kare kapalı kaldığı
 için N'yi 1–3 arasında değiştirmek sonucu az etkiler; 5 ve üstü hızlı kırpmaları kaçırmaya başlar.
 Canlı panelde son kırpmanın kaç kare sürdüğü ve N yüzünden sayılmayan kapanmalar
-(*N'den kısa, sayılmadı*) görünür; böyle bir kapanmada görüntüde sarı "Sayılmadı" şeridi çıkar.
+(*N'den kısa, sayılmadı*) görünür; böyle bir kapanmada görüntüde şeftali renkli "Sayılmadı" şeridi çıkar.
 
 **İfade filtresi (yalnızca canlı kamera, varsayılan kapalı).** Kenar çubuğundaki *İfade
 filtresi* açılınca MediaPipe'ın ifade skorları kullanılır. Göz kapalı göründüğünde:
@@ -235,13 +240,38 @@ filtresi* açılınca MediaPipe'ın ifade skorları kullanılır. Göz kapalı g
 - **Aşağı bakma:** göz yarı açık kaldıysa (normalize EAR ≥ 0.45) ve ya öncesinde aşağı bakış
   varsa (`eyeLookDown ≥ 0.3`) ya da bakış ≥ 0.4 s aşağıda tutulduysa → kırpma sayılmaz.
 - Bu durumlar **yorgunluk uyarısı da vermez**. Göz gerçekten tam kapanırsa kırpma ve uyarı aynen
-  çalışır. Görüntüde turuncu "Sayılmadı" şeridi çıkar.
+  çalışır. Görüntüde şeftali renkli "Sayılmadı" şeridi çıkar.
 
-Kurallar `src/blink/expression.py` içinde. Eyeblink8'de (varsayılan ayar, 408 kırpma) filtre yanlış
-alarmları **55 → 19**'a indiriyor, gerçek kırpmalardan **5**'ini fazladan kaçırıyor: P 0.874 → 0.952,
-R 0.939 → 0.926, F1 0.905 → 0.939. **Bu sayı iyimserdir:** eşikler aynı 8 videoya bakılarak seçildi.
-Bu yüzden filtre varsayılan olarak kapalıdır ve Bölüm 4'teki tüm sonuçlar filtre kapalıyken
-ölçülmüştür.
+Kurallar `src/blink/expression.py` içinde.
+
+**Filtrenin ölçümü (Eyeblink8, varsayılan dedektör, 408 kırpma, tolerans 0.2 s).** Filtrenin
+eşikleri aynı 8 videoya bakılarak seçildiği için tüm veride ölçülen iyileşme iyimserdir. Dürüst
+tahmin için eşikler **kişi-dışarıda-bırak (LOSO)** içinde yeniden seçildi: 5 eşiğin 960
+kombinasyonu 3 kişide denenip en yüksek F1'i veren seçildi, dışarıda kalan 4. kişide ölçüldü
+(`python scripts/evaluate_expression_filter.py`, çıktılar `results/expression_filter_*.csv`).
+
+| Değerlendirme | Filtre | TP | FP | FN | Precision | Recall | **F1** |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Tüm veri | kapalı | 383 | 55 | 25 | 0.874 | 0.939 | **0.905** |
+| Tüm veri | açık, varsayılan eşikler (bu veride seçildi) | 378 | 19 | 30 | 0.952 | 0.926 | **0.939** |
+| Tüm veri | açık, bu veride en iyi eşikler (iyimser üst sınır) | 382 | 21 | 26 | 0.948 | 0.936 | **0.942** |
+| LOSO (4 kat) | kapalı | 383 | 55 | 25 | 0.874 | 0.939 | **0.905** |
+| LOSO (4 kat) | açık, eşikler 3 kişide seçildi | 368 | 27 | 40 | 0.932 | 0.902 | **0.917** |
+
+| Test kişisi | F1 filtre kapalı | F1 filtre açık (LOSO) | FP kapalı → açık | FN kapalı → açık |
+|---|---:|---:|---:|---:|
+| K1 | 0.886 | 0.934 | 26 → 11 | 5 → 6 |
+| K2 | 0.878 | **0.802** | 5 → 1 | 17 → **31** |
+| K3 | 0.946 | 0.966 | 7 → 4 | 1 → 1 |
+| K4 | 0.922 | 0.946 | 17 → 11 | 2 → 2 |
+
+**Sonuç:** LOSO'da iyileşme var ama küçük: F1 **0.905 → 0.917** (tüm veride görünen 0.939'un
+yarısından az). Yanlış alarm 55 → 27'ye iniyor, ama kaçırılan kırpma 25 → 40'a çıkıyor (recall
+0.939 → 0.902). İyileşme kişiye göre değişiyor: 4 kişiden 3'ünde F1 artıyor, **K2'de düşüyor**
+(0.878 → 0.802). Bu kişide yanlış alarm zaten azdı; başka kişilerde seçilen eşikler onun 14
+gerçek kırpmasını daha "ifade" sanıp siliyor. Katlarda seçilen eşikler de birbirinden farklı;
+yani eşikler kişiden kişiye iyi taşınmıyor. Bu yüzden filtre **varsayılan olarak kapalı**
+kalıyor. Bölüm 4'teki bütün sonuçlar filtre kapalıyken ölçüldü.
 
 **Notlar**
 - Algılama mantığı arayüzde tekrar yazılmadı. Canlı kamera ve video analizi
@@ -255,7 +285,7 @@ Bu yüzden filtre varsayılan olarak kapalıdır ve Bölüm 4'teki tüm sonuçla
 
 #### Ekran görüntüleri
 
-**Canlı Kamera** (sahte kamera olarak Eyeblink8 videosu verilerek alındı):
+**Canlı Kamera** (sahte kamera olarak Eyeblink8 videosu verilerek alındı; kırpma anı: kenarlarda pembe parıltı, sayaç kartı fuşyaya döner):
 
 ![Canlı kamera](docs/screenshots/1_canli_kamera.png)
 
@@ -284,6 +314,9 @@ python scripts/evaluate.py --workers 4
 
 # Yanlış alarm / kaçırma analizi -> results/error_analysis/
 python scripts/analyze_errors.py
+
+# İfade filtresi: tüm veri + LOSO ölçümü -> results/expression_filter_*.csv
+python scripts/evaluate_expression_filter.py
 
 # Göz indekslerini doğrulama -> results/index_check/
 python scripts/verify_eye_indices.py
@@ -648,10 +681,12 @@ run.bat, run.sh     tek komutla kurulum + başlatma (Windows / macOS-Linux)
 scripts/
   download_model.py, download_dataset.py, convert_labels.py,
   run_webcam.py, run_video.py, evaluate.py (grid, LOVO, LOSO, makale kıyası),
-  analyze_errors.py (yanlış alarm / kaçırma analizi), verify_eye_indices.py, make_method_figures.py
+  analyze_errors.py (yanlış alarm / kaçırma analizi), evaluate_expression_filter.py
+  (ifade filtresi, LOSO), verify_eye_indices.py, make_method_figures.py
 assets/             yöntem şeması görseli
 docs/screenshots/   arayüz ekran görüntüleri
-tests/              pytest (EAR, durum makinesi, kalibrasyon, eşleştirme)
+tests/              pytest (EAR, durum makinesi, kalibrasyon, eşleştirme, ifade filtresi,
+                    canlı sayaç senkronu, arayüz ayar değişimi)
 data/               veri seti (git'e eklenmez)
 results/            değerlendirme tabloları ve grafikler
   results.md, eval_grid.csv, best_settings.csv, cv_results.csv, cv_folds.csv,

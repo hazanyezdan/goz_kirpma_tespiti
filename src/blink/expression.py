@@ -27,9 +27,11 @@ model bunu aşağı bakış sanır, skor gerçek kırpmada daha yüksektir (medy
 Uzun kapanma (yorgunluk) uyarısı da aynı kararla bastırılır; göz gerçekten kapanırsa
 (normalize EAR < 0.45) uyarı verilir.
 
-Eyeblink8'de (varsayılan dedektör, 383 doğru / 55 yanlış tespit) 55 yanlış alarmın 35'ini
-kaldırıp 6 gerçek kırpmayı kaybediyor (F1 0.905 → 0.937). Eşikler aynı veride seçildiği
-için bu iyimser bir tahmindir. Filtre isteğe bağlıdır ve varsayılan olarak kapalıdır.
+Eyeblink8'de (varsayılan dedektör, 383 doğru / 55 yanlış tespit) 55 yanlış alarmın 36'sını
+kaldırıp 5 gerçek kırpmayı kaybediyor (F1 0.905 → 0.939). Eşikler aynı veride seçildiği
+için bu iyimserdir. Eşikler kişi-dışarıda-bırak (LOSO) içinde seçilince F1 0.905 → 0.917
+(scripts/evaluate_expression_filter.py; bir kişide düşüyor). Filtre isteğe bağlıdır ve
+varsayılan olarak kapalıdır.
 """
 
 from __future__ import annotations

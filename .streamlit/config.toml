@@ -6,3 +6,48 @@ gatherUsageStats = false
 [server]
 # Video yükleme sınırı (MB). Eyeblink8 videoları ~40 MB'a kadar.
 maxUploadSize = 500
+
+# -----------------------------------------------------------------------------
+# Pembe, sevimli açık tema. Renkler projeksiyonda da okunacak şekilde seçildi:
+# yazı rengi (koyu mürdüm #4A2340) zemine göre ~12:1 kontrastlı; ana renk
+# (#D6457F) üzerindeki beyaz buton yazısı ~4.2:1.
+# Yazı tipi Google Fonts'tan (Nunito) yüklenir; internet yoksa tarayıcının
+# varsayılan yazı tipine düşer, uygulama yine çalışır.
+# -----------------------------------------------------------------------------
+[theme]
+base = "light"
+primaryColor = "#D6457F"
+backgroundColor = "#FFF5F8"
+secondaryBackgroundColor = "#FFE4EE"
+textColor = "#4A2340"
+linkColor = "#C2185B"
+borderColor = "#F6C9DA"
+showWidgetBorder = true
+baseRadius = "large"
+buttonRadius = "full"
+metricValueFontSize = "2rem"
+font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap, sans-serif"
+headingFont = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap, sans-serif"
+# Uyarı kutuları: başarı (yeşil) -> pembe, bilgi (mavi) -> lavanta,
+# uyarı (sarı) -> şeftali, hata (kırmızı) -> mercan.
+greenColor = "#D6457F"
+greenBackgroundColor = "#FFE0EC"
+greenTextColor = "#8E1F52"
+blueColor = "#9C6ADE"
+blueBackgroundColor = "#F1E8FF"
+blueTextColor = "#4B2A7A"
+yellowColor = "#F2994A"
+yellowBackgroundColor = "#FFEBDD"
+yellowTextColor = "#7A3B0E"
+orangeColor = "#F2994A"
+orangeBackgroundColor = "#FFEBDD"
+orangeTextColor = "#7A3B0E"
+redColor = "#E8505B"
+redBackgroundColor = "#FFE3E3"
+redTextColor = "#8B1E2B"
+chartCategoricalColors = ["#D6457F", "#9C6ADE", "#F2994A", "#4A2340", "#5BB8A6"]
+
+[theme.sidebar]
+backgroundColor = "#FFE4EE"
+secondaryBackgroundColor = "#FFFFFF"
+borderColor = "#F6C9DA"

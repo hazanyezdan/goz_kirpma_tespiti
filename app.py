@@ -12,6 +12,7 @@ Sekmeler: Canlı Kamera · Video Analizi
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import math
 import os
@@ -39,10 +40,86 @@ from blink.metrics import match_blinks  # noqa: E402
 from blink.detector import EyeState  # noqa: E402
 from blink.pipeline import BlinkPipeline, VideoAnalysis, analyze_video  # noqa: E402
 
-st.set_page_config(page_title="Göz Kırpma Tespiti", page_icon="👁️", layout="wide")
+st.set_page_config(page_title="Göz Kırpma Tespiti", page_icon="👀", layout="wide")
 
 DEFAULTS = DetectorConfig()
-COLORS = {"signal": "#1d3557", "threshold": "#e63946", "pred": "#2a9d8f", "label": "#f4a261"}
+# Pembe tema renkleri (.streamlit/config.toml ile uyumlu). Grafiklerde projeksiyonda
+# da ayırt edilsin diye koyu mürdüm sinyal, mercan eşik, fuşya tespit, şeftali etiket.
+COLORS = {"signal": "#4A2340", "threshold": "#E8505B", "pred": "#D6457F", "label": "#F5A66E"}
+PLUM, PINK, FUCHSIA = "#4A2340", "#EC6FA0", "#C9306F"
+
+
+def _bgr(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return b, g, r
+
+
+# Görüntü üstü renkler (RGB onaltılık; OpenCV için BGR'ye çevrilir).
+FX = {
+    "eye_open": "#FF6FB5",      # göz konturu, açık: sıcak pembe
+    "eye_closed": "#B5174F",    # kapalı: koyu fuşya
+    "blink_glow": "#FF4FA3",    # kırpma anı parıltısı
+    "long": "#F0625D",          # uzun kapanma: yumuşak mercan
+    "skip": "#F9B48A",          # "Sayılmadı" şeridi: şeftali
+    "calib": "#B04A86",         # kalibrasyon şeridi: gül kurusu
+    "noface": "#9C6ADE",        # yüz yok: lavanta
+}
+
+THEME_CSS = f"""
+<style>
+/* Başlık ve genel yazı: yuvarlak, sevimli */
+h1 {{ color: {PLUM}; letter-spacing: .01em; }}
+h1 span, h2, h3 {{ color: {PLUM}; }}
+/* Açıklama yazıları: soluk değil, okunur mürdüm-gri (zemine ~6:1) */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{
+  color: #74466A !important; opacity: 1 !important;
+}}
+[data-testid="stMetricLabel"] p, [data-testid="stMetricLabel"] div {{
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+  color: #74466A; font-weight: 600;
+}}
+
+/* Kartlar: beyaz, yuvarlak köşe, yumuşak pembe gölge */
+[data-testid="stMetric"] {{
+  background: #FFFFFF; border: 1px solid #F6C9DA; border-radius: 20px;
+  padding: .6rem .8rem; box-shadow: 0 4px 14px rgba(214, 69, 127, .10);
+}}
+[data-testid="stMetricValue"] div {{ white-space: nowrap; overflow: visible !important; text-overflow: clip !important; }}
+[data-testid="stMetricValue"] {{ color: {PLUM}; }}
+[data-testid="stExpander"] details, [data-testid="stAlertContainer"], [data-testid="stFileUploaderDropzone"] {{
+  border-radius: 18px !important;
+}}
+[data-testid="stExpander"] details {{ background: #FFFFFF; box-shadow: 0 2px 10px rgba(214, 69, 127, .08); }}
+[data-testid="stVegaLiteChart"], [data-testid="stArrowVegaLiteChart"] {{
+  background: #FFFFFF; border-radius: 20px; padding: .6rem .4rem .2rem;
+  box-shadow: 0 4px 14px rgba(214, 69, 127, .10);
+}}
+/* Kamera görüntüsü (WebRTC iframe) ve videolar */
+iframe[title*="streamlit_webrtc"], [data-testid="stVideo"] video, [data-testid="stImage"] img {{
+  border-radius: 20px; box-shadow: 0 6px 20px rgba(214, 69, 127, .16);
+}}
+
+/* Sekmeler */
+[data-baseweb="tab-list"] {{ gap: .4rem; }}
+[data-baseweb="tab"] {{ border-radius: 999px 999px 0 0; padding: .3rem .9rem; font-weight: 700; }}
+
+/* Butonlar: hap şeklinde, hafif gölge */
+[data-testid="stBaseButton-secondary"] {{
+  border: 1.5px solid #F2A7C3; background: #FFFFFF; color: {PLUM}; font-weight: 700;
+  box-shadow: 0 2px 8px rgba(214, 69, 127, .10);
+}}
+[data-testid="stBaseButton-secondary"]:hover {{ border-color: #D6457F; color: #D6457F; background: #FFF0F6; }}
+[data-testid="stBaseButton-primary"] {{ font-weight: 800; box-shadow: 0 4px 12px rgba(214, 69, 127, .30); }}
+
+/* Kenar çubuğu başlıkları */
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h3 {{ color: {PLUM}; }}
+[data-testid="stSidebar"] h3 {{
+  font-size: 1.05rem; padding: .25rem .8rem; margin-top: .6rem; background: #FFFFFF;
+  border-radius: 999px; display: inline-block; box-shadow: 0 1px 6px rgba(214, 69, 127, .12);
+}}
+</style>
+"""
 
 
 # =============================================================================
@@ -60,7 +137,7 @@ class Settings:
 
 def sidebar() -> Settings:
     sb = st.sidebar
-    sb.title("⚙️ Ayarlar")
+    sb.title("🎀 Ayarlar")
 
     sb.subheader("Yöntem")
     method_label = sb.radio("Algılama yöntemi", ["EAR (MediaPipe)", "Haar Cascade (karşılaştırma)"],
@@ -171,23 +248,27 @@ def _font(size: int):
         return ImageFont.load_default()
 
 
-def draw_banner(img: np.ndarray, text: str, sub: str = "", color=(29, 53, 87)) -> np.ndarray:
-    """Karenin altına yarı saydam bir şerit ve büyük Türkçe yazı çizer."""
+def draw_banner(img: np.ndarray, text: str, sub: str = "", color: str = FX["calib"],
+                text_color: tuple = (255, 255, 255)) -> np.ndarray:
+    """Karenin altına yarı saydam bir şerit ve büyük Türkçe yazı çizer.
+
+    `color`: şerit rengi ("#RRGGBB"). Açık zeminli şeritte (şeftali) koyu yazı verilir.
+    """
     from PIL import Image, ImageDraw
     h, w = img.shape[:2]
     band = int(h * (0.24 if sub else 0.16))
     overlay = img.copy()
-    cv2.rectangle(overlay, (0, h - band), (w, h), color[::-1], -1)  # renk RGB, kare BGR
-    img = cv2.addWeighted(overlay, 0.78, img, 0.22, 0)
+    cv2.rectangle(overlay, (0, h - band), (w, h), _bgr(color), -1)
+    img = cv2.addWeighted(overlay, 0.84, img, 0.16, 0)
     pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
     d = ImageDraw.Draw(pil)
     big, small = _font(max(18, int(h * 0.075))), _font(max(12, int(h * 0.042)))
     y = h - band + int(band * 0.12)
     tw = d.textlength(text, font=big)
-    d.text(((w - tw) / 2, y), text, font=big, fill=(255, 255, 255))
+    d.text(((w - tw) / 2, y), text, font=big, fill=text_color)
     if sub:
         sw = d.textlength(sub, font=small)
-        d.text(((w - sw) / 2, y + int(h * 0.095)), sub, font=small, fill=(230, 230, 230))
+        d.text(((w - sw) / 2, y + int(h * 0.095)), sub, font=small, fill=text_color)
     return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
 
@@ -204,43 +285,57 @@ def draw_compact_overlay(img: np.ndarray, info, pipe: BlinkPipeline) -> np.ndarr
     det = pipe.det
     closed = det.state == EyeState.CLOSED
     if info.landmarks is not None:
-        color = (0, 0, 255) if closed else (0, 200, 0)
+        color = _bgr(FX["eye_closed"] if closed else FX["eye_open"])
         for idx_set in (LEFT_EYE_IDX, RIGHT_EYE_IDX):
             pts = info.landmarks[list(idx_set)].astype(int)
-            cv2.polylines(img, [pts.reshape(-1, 1, 2)], True, color, 1, cv2.LINE_AA)
+            cv2.polylines(img, [pts.reshape(-1, 1, 2)], True, color, 2, cv2.LINE_AA)
     if pipe.method == "Haar" and info.haar_face is not None:
         x, y, w, h = info.haar_face
-        cv2.rectangle(img, (x, y), (x + w, y + h), (0, 165, 255), 1)
+        cv2.rectangle(img, (x, y), (x + w, y + h), _bgr(FX["skip"]), 2)
         for ex, ey, ew, eh in info.haar_eyes or []:
-            cv2.rectangle(img, (ex, ey), (ex + ew, ey + eh), (0, 165, 255), 1)
+            cv2.rectangle(img, (ex, ey), (ex + ew, ey + eh), _bgr(FX["skip"]), 2)
 
     val = pipe.signal_of(info)
     val_txt = "–" if val is None or math.isnan(val) else f"{val:.2f}"
+    plum = (74, 35, 64)
     if info.landmarks is None and pipe.method != "Haar":
-        state_txt, state_rgb = "yüz yok", (255, 210, 80)
+        state_txt, state_rgb = "yüz yok", (110, 60, 170)
     elif det.calibrating:
-        state_txt, state_rgb = "kalibrasyon", (255, 210, 80)
+        state_txt, state_rgb = "kalibrasyon", (150, 50, 110)
     else:
         state_txt = STATE_TR.get(det.state, str(det.state.value))
-        state_rgb = (255, 90, 90) if closed else (255, 255, 255)
+        state_rgb = (181, 23, 79) if closed else plum
     name = "EAR" if pipe.signal_name == "EAR" else "Skor"
     h = img.shape[0]
     f = _font(max(12, int(h * 0.036)))
     line = int(h * 0.05)
-    bw, bh = int(h * 0.38), 2 * line + 10
-    box = img[6:6 + bh, 6:6 + bw]
-    box[:] = (box * 0.4).astype(img.dtype)
-    pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
-    d = ImageDraw.Draw(pil)
-    d.text((14, 10), f"{name}: {val_txt}", font=f, fill=(255, 255, 255))
-    d.text((14, 10 + line), f"Durum: {state_txt}", font=f, fill=state_rgb)
+    bw, bh = int(h * 0.40), 2 * line + 14
+    # Yarı saydam beyaz-pembe, yuvarlak köşeli kutu; koyu mürdüm yazı.
+    pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB)).convert("RGBA")
+    layer = Image.new("RGBA", pil.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    d.rounded_rectangle((8, 8, 8 + bw, 8 + bh), radius=int(bh * 0.3),
+                        fill=(255, 240, 246, 215), outline=(236, 111, 160, 255), width=2)
+    d.text((20, 14), f"{name}: {val_txt}", font=f, fill=plum + (255,))
+    d.text((20, 14 + line), f"Durum: {state_txt}", font=f, fill=state_rgb + (255,))
+    pil = Image.alpha_composite(pil, layer).convert("RGB")
     return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
 
-def draw_border(img: np.ndarray, color_bgr: tuple, thickness: int = 14) -> np.ndarray:
-    h, w = img.shape[:2]
-    cv2.rectangle(img, (0, 0), (w - 1, h - 1), color_bgr, thickness)
-    return img
+def draw_border(img: np.ndarray, color: str, thickness: int = 14) -> np.ndarray:
+    """Kenarlardan içeri doğru sönen yumuşak bir parıltı çizer (sert çerçeve yerine)."""
+    alpha = _glow_mask(img.shape[0], img.shape[1], thickness)[..., None]
+    tint = np.array(_bgr(color), dtype=np.float32)
+    out = img.astype(np.float32) * (1 - alpha) + tint * alpha
+    return out.astype(np.uint8)
+
+
+@functools.lru_cache(maxsize=16)
+def _glow_mask(h: int, w: int, width: int) -> np.ndarray:
+    """Kenara uzaklığa göre saydamlık: kenarda ~0.9, `width` piksel içeride 0."""
+    ys, xs = np.arange(h)[:, None], np.arange(w)[None, :]
+    dist = np.minimum(np.minimum(ys, h - 1 - ys), np.minimum(xs, w - 1 - xs)).astype(np.float32)
+    return (0.9 * np.clip(1 - dist / max(width, 1), 0, 1) ** 1.6).astype(np.float32)
 
 
 class LiveEngine:
@@ -361,22 +456,23 @@ class LiveEngine:
         if d.calibrating:
             if info.landmarks is None:
                 return draw_banner(img, "Yüz bulunamadı", "Kameraya önden bakın, ışığı artırın",
-                                   color=(180, 90, 20))
+                                   color=FX["noface"])
             left = max(1, math.ceil(d.cfg.calib_seconds * (1 - d.calibrator.progress)))
             return draw_banner(img, f"Kameraya bakın, {left} sn", "Kalibrasyon: gözleriniz açık, normal bakın")
         if self.pipe.long_closure_active:
-            return draw_banner(draw_border(img, (0, 0, 255), 18), "UYANIK KALIN!",
-                               "Gözler uzun süredir kapalı", color=(200, 30, 45))
+            return draw_banner(draw_border(img, FX["long"], 36), "UYANIK KALIN!",
+                               "Gözler uzun süredir kapalı", color=FX["long"])
         if now - self._last_blink_t < BLINK_FLASH_S:
-            return draw_border(img, (80, 220, 60), 16)
+            return draw_border(img, FX["blink_glow"], 40)
         if now - self._last_suppressed_t < SUPPRESS_FLASH_S and self.pipe.suppressed:
             reason = REASON_TR.get(self.pipe.suppressed[-1][1], "ifade")
-            return draw_banner(draw_border(img, (0, 150, 255), 10), "Sayılmadı",
-                               f"İfade filtresi: {reason}", color=(200, 110, 20))
+            return draw_banner(draw_border(img, FX["skip"], 24), "Sayılmadı",
+                               f"İfade filtresi: {reason}", color=FX["skip"], text_color=(90, 40, 20))
         if now - self._last_short_t < SHORT_FLASH_S and d.sm is not None and d.sm.last_short:
             k = d.sm.last_short[1]
-            return draw_banner(draw_border(img, (0, 215, 255), 8), "Sayılmadı",
-                               f"Göz {k} kare kapalı kaldı, N = {d.cfg.consec_frames}", color=(150, 120, 0))
+            return draw_banner(draw_border(img, FX["skip"], 18), "Sayılmadı",
+                               f"Göz {k} kare kapalı kaldı, N = {d.cfg.consec_frames}", color=FX["skip"],
+                               text_color=(90, 40, 20))
         return img
 
     def snapshot(self) -> LiveSnapshot:
@@ -448,14 +544,24 @@ def live_chart(snap: LiveSnapshot) -> alt.Chart | None:
 
 
 def blink_counter_html(n: int, flash: bool, bpm: str) -> str:
-    """Demo için büyük, uzaktan okunur kırpma sayacı. Kırpma anında kısa süre yeşile döner."""
-    bg = "#2a9d8f" if flash else "#1d3557"
+    """Demo için büyük, uzaktan okunur kırpma sayacı (pembe kart).
+
+    Normalde açık pembe zemin + koyu mürdüm rakam (projeksiyonda net); kırpma anında
+    kısa süre fuşyaya döner ve parlar.
+    """
+    if flash:
+        bg, fg = f"linear-gradient(135deg, {PINK}, {FUCHSIA})", "#FFFFFF"
+        glow = f"0 0 0 5px rgba(236,111,160,.35), 0 0 32px {PINK}"
+    else:
+        bg, fg = "linear-gradient(135deg, #FFE6F0, #FFC9DD)", PLUM
+        glow = "0 6px 18px rgba(214,69,127,.18)"
     return f"""
-<div style="background:{bg};border-radius:18px;padding:14px 18px 10px;text-align:center;
-            color:#fff;transition:background .15s;margin-bottom:.6rem">
-  <div style="font-size:1.05rem;letter-spacing:.12em;opacity:.85">KIRPMA SAYISI</div>
+<div style="background:{bg};border-radius:26px;padding:14px 18px 10px;text-align:center;
+            color:{fg};box-shadow:{glow};border:1.5px solid #F6C9DA;
+            transition:all .15s;margin-bottom:.8rem">
+  <div style="font-size:1.05rem;font-weight:700;letter-spacing:.14em;opacity:.9">♡ KIRPMA SAYISI ♡</div>
   <div style="font-size:6.5rem;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums">{n}</div>
-  <div style="font-size:1.1rem;opacity:.9">{bpm} kırpma / dk</div>
+  <div style="font-size:1.1rem;font-weight:600;opacity:.9">{bpm} kırpma / dk</div>
 </div>"""
 
 
@@ -579,6 +685,8 @@ def tab_live(s: Settings) -> None:
         # Oturum başına TEK motor: işleyici (Processor) kaç kez kurulursa kurulsun
         # hepsi aynı motoru kullanır; panel de aynı motoru okur.
         shared = st.session_state.setdefault("live_engine", LiveEngine())
+        # Ayarlar kamera bileşeninden ÖNCE verilir: ilk kareler de güncel ayarla işlenir.
+        shared.configure(s.cfg, s.method, s.mirror, s.expr_filter)
 
         class Processor(VideoProcessorBase):
             def __init__(self) -> None:
@@ -637,7 +745,6 @@ def tab_live(s: Settings) -> None:
                                  "Basınca kırmızı bir hata çıkarsa soldaki **📷 Kamera açılmıyor mu?** "
                                  "bölümünde Türkçe açıklaması ve çözümü var.")
             return
-        engine.configure(s.cfg, s.method, s.mirror, s.expr_filter)
         if cmd := st.session_state.pop("live_cmd", None):
             engine.command(cmd)
         # Ana thread döngüsü: durum ~4 kez/sn okunur. Kullanıcı bir ayara
@@ -721,7 +828,7 @@ def sample_videos() -> pd.DataFrame | None:
 
 
 def signal_chart(res: VideoAnalysis, labels: pd.DataFrame | None) -> alt.Chart:
-    """EAR-zaman grafiği: tespitler (yeşil) ve etiketler (turuncu) işaretli, yakınlaştırılabilir."""
+    """EAR-zaman grafiği: tespitler (pembe) ve etiketler (şeftali) işaretli, yakınlaştırılabilir."""
     f = res.frames[["time", "signal"]].copy()
     name = "EAR" if res.method == "EAR" else "Haar skoru"
     ymax = 1.1 if res.method == "Haar" else max(0.45, float(np.nanmax(f.signal)) * 1.05 if f.signal.notna().any() else 0.45)
@@ -729,7 +836,7 @@ def signal_chart(res: VideoAnalysis, labels: pd.DataFrame | None) -> alt.Chart:
     layers = []
     if labels is not None and len(labels):
         lab = pd.DataFrame({"start": labels.start_frame / res.fps, "end": (labels.end_frame + 1) / res.fps})
-        layers.append(alt.Chart(lab).mark_rect(color=COLORS["label"], opacity=0.35).encode(
+        layers.append(alt.Chart(lab).mark_rect(color=COLORS["label"], opacity=0.5).encode(
             x="start:Q", x2="end:Q", tooltip=[alt.Tooltip("start:Q", title="etiket başı (s)", format=".2f")]))
     if len(res.blinks):
         b = res.blinks.assign(end=res.blinks.end_time + 1 / res.fps)
@@ -850,8 +957,8 @@ def show_video_result(res: VideoAnalysis, out_video: Path | None, name: str,
 
     st.markdown("##### EAR – zaman")
     st.altair_chart(signal_chart(res, labels), width="stretch")
-    st.caption("Lacivert: sinyal · kırmızı kesikli: eşik · yeşil: tespit edilen kırpma"
-               + (" · turuncu: etiketli kırpma" if labels is not None else ""))
+    st.caption("Mürdüm: sinyal · mercan kesikli: eşik · pembe: tespit edilen kırpma"
+               + (" · şeftali: etiketli kırpma" if labels is not None else ""))
 
     c1, c2 = st.columns([3, 2], gap="large")
     with c1:
@@ -874,8 +981,9 @@ def show_video_result(res: VideoAnalysis, out_video: Path | None, name: str,
 # =============================================================================
 
 def main() -> None:
+    st.markdown(THEME_CSS, unsafe_allow_html=True)
     s = sidebar()
-    st.title("👁️ Otomatik Göz Kırpma Tespiti")
+    st.title("👀 Otomatik Göz Kırpma Tespiti")
     st.caption("Kameranızı açın, göz kırpmalarınız otomatik sayılsın.")
     tabs = st.tabs(["📷 Canlı Kamera", "🎞️ Video Analizi"])
     # NOT: Canlı sekme bir döngüde bekleyebildiği için en sona çizilir; video
