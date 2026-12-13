@@ -12,7 +12,7 @@ Eyeblink8 .tag satır formatı (kare başına bir satır, ':' ile ayrılmış):
   <video_id>.csv : blink_id, start_frame, end_frame, full_closure
       full_closure = kırpma boyunca en az bir karede göz tam kapandı mı
       (False olanlar "yarım kırpma"dır; değerlendirmede ayrıca raporlanır).
-  index.csv      : video_id, video_path, label_path, fps, n_frames,
+  index.csv      : video_id, subject, video_path, label_path, fps, n_frames,
                    annot_start, annot_end, n_blinks, n_partial
       annot_start/end: etiketlenmiş kare aralığı. Bazı videolarda etiketleme
       kare 0'dan başlamaz; bu aralığın dışı değerlendirmeye katılmaz.
@@ -32,6 +32,15 @@ import pandas as pd
 
 import _bootstrap  # noqa: F401
 from blink.config import DATA_DIR, ROOT_DIR
+
+# Video klasörü -> kişi. Veri seti "4 kişi, 8 video" olarak tanımlanır ama hangi videonun
+# kime ait olduğu dosyalarda yazmaz. Eşleme karelere bakılarak yapıldı: her çiftte aynı kişi,
+# aynı kıyafet, aynı oda ve aynı kayıt günü (dosya adındaki tarih) var.
+#   K1: 1, 2 (26.12.2013)   K2: 3, 4 (26.12.2013)
+#   K3: 8, 9 (27.12.2013)   K4: 10, 11 (27.12.2013; 11 numaralı videoda gözlük var)
+# NEDEN önemli: değerlendirmede aynı kişinin bir videosu eğitimde, diğeri testte olursa
+# kişiye özgü göz yapısı "sızar" ve sonuç iyimser çıkar (bkz. evaluate.py, LOSO).
+SUBJECTS: dict[int, str] = {1: "K1", 2: "K1", 3: "K2", 4: "K2", 8: "K3", 9: "K3", 10: "K4", 11: "K4"}
 
 
 def parse_tag_file(path: Path) -> tuple[pd.DataFrame, int, int]:
@@ -93,13 +102,14 @@ def convert(dataset_dir: Path, out_dir: Path) -> pd.DataFrame:
         cap.release()
         rows.append({
             "video_id": video_id,
+            "subject": SUBJECTS.get(int(tag.parent.name), f"?{tag.parent.name}"),
             "video_path": str(video.relative_to(ROOT_DIR)),
             "label_path": str(label_path.relative_to(ROOT_DIR)),
             "fps": fps, "n_frames": n_frames,
             "annot_start": a0, "annot_end": a1,
             "n_blinks": len(df), "n_partial": int((~df["full_closure"]).sum()),
         })
-        print(f"{video_id}: {len(df):3d} kırpma ({rows[-1]['n_partial']} yarım), "
+        print(f"{video_id} ({rows[-1]['subject']}): {len(df):3d} kırpma ({rows[-1]['n_partial']} yarım), "
               f"etiketli kareler {a0}-{a1} / {n_frames}")
     index = pd.DataFrame(rows)
     index.to_csv(out_dir / "index.csv", index=False)

@@ -5,3 +5,6 @@ all,Haar,Haar,fixed,0.25,3,220,730,188,0.2316,0.5392,0.324
 full_only,EAR kalibre,EAR,calibrated,0.55,1,368,34,20,0.9154,0.9485,0.9316
 full_only,EAR sabit,EAR,fixed,0.14,1,373,30,15,0.9256,0.9613,0.9431
 full_only,Haar,Haar,fixed,0.25,3,208,730,180,0.2217,0.5361,0.3137
+paper,EAR kalibre,EAR,calibrated,0.55,2,356,28,52,0.9271,0.8725,0.899
+paper,EAR sabit,EAR,fixed,0.16,2,375,36,33,0.9124,0.9191,0.9158
+paper,Haar,Haar,fixed,0.25,3,152,798,256,0.16,0.3725,0.2239

@@ -53,3 +53,34 @@ def test_precision_recall_values():
     assert r.precision == pytest.approx(3 / 4)
     assert r.recall == pytest.approx(3 / 5)
     assert r.f1 == pytest.approx(2 * 0.75 * 0.6 / 1.35)
+
+
+# --- Makale (Soukupová 2016, tez Bölüm 5.2) protokolü: IoU > 0.2, birebir ------
+
+from blink.metrics import interval_iou, match_blinks_iou  # noqa: E402
+
+
+def test_interval_iou():
+    assert interval_iou((0, 9), (0, 9)) == pytest.approx(1.0)
+    assert interval_iou((0, 9), (5, 14)) == pytest.approx(5 / 15)
+    assert interval_iou((0, 4), (5, 9)) == 0.0
+
+
+def test_iou_protocol_threshold():
+    # 2 karelik tespit, 10 karelik etiketin içinde: IoU 0.2 -> eşik "üzeri" değil, eşleşmez.
+    r = match_blinks_iou([(4, 5)], [(0, 9)])
+    assert (r.tp, r.fp, r.fn) == (0, 1, 1)
+    r = match_blinks_iou([(4, 6)], [(0, 9)])  # IoU 0.3
+    assert (r.tp, r.fp, r.fn) == (1, 0, 0)
+
+
+def test_iou_protocol_one_to_one_highest_iou_first():
+    # İki tespit aynı etikete: yüksek IoU'lu eşleşir, diğeri FP.
+    r = match_blinks_iou([(0, 2), (2, 8)], [(1, 8)])
+    assert (r.tp, r.fp, r.fn) == (1, 1, 0)
+    assert r.pairs == [(1, 0)]
+
+
+def test_iou_protocol_valid_range():
+    r = match_blinks_iou([(0, 3), (20, 25)], [(20, 26)], valid_range=(10, 100))
+    assert (r.tp, r.fp, r.fn) == (1, 0, 0)

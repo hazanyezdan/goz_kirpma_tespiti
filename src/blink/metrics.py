@@ -96,3 +96,53 @@ def match_blinks(
     fp = len(pred_ids) - len(pairs)
     fn = sum(1 for j in range(len(gts)) if j not in used_g and not ignore[j])
     return MatchResult(tp=tp, fp=fp, fn=fn, pairs=sorted(pairs))
+
+
+def interval_iou(a: Interval, b: Interval) -> float:
+    """İki kare aralığının kesişim/birleşim oranı (uçlar dahil)."""
+    inter = min(a[1], b[1]) - max(a[0], b[0]) + 1
+    if inter <= 0:
+        return 0.0
+    union = (a[1] - a[0] + 1) + (b[1] - b[0] + 1) - inter
+    return inter / union
+
+
+def match_blinks_iou(
+    preds: Sequence[Interval],
+    gts: Sequence[Interval],
+    min_iou: float = 0.2,
+    valid_range: Interval | None = None,
+) -> MatchResult:
+    """Soukupová (2016) tez/teknik rapor protokolü (makaleyle kıyas için).
+
+    Kaynak: T. Soukupová, "Eye Blink Detection Using Facial Landmarks", CTU-CMP-2016-05,
+    Bölüm 5.2 (Fogelton & Benesova'yı izler). Tablo 5.1'deki Eyeblink8 sayıları bu
+    protokolle hesaplanmıştır:
+      - IoU'su %20'nin üzerinde olan (tahmin, etiket) çiftleri bulunur,
+      - IoU'ya göre azalan sırada açgözlü ve BİREBİR eşleştirilir,
+      - eşleşen çift sayısı TP, eşleşmeyen etiket FN, eşleşmeyen tahmin FP'dir.
+    Bizim ana protokolümüzden farkı: tolerans yok ve çakışma ORANI isteniyor. Dedektörümüz
+    yalnızca eşik altı kareleri raporladığı (etiket ise kapanma başından açılma sonuna
+    kadar sürdüğü) için kısa tespitler bu ölçütte daha sık eşleşemez.
+    """
+    if valid_range is not None:
+        lo, hi = valid_range
+        pred_ids = [i for i, p in enumerate(preds) if _overlaps(p, (lo, hi), 0)]
+    else:
+        pred_ids = list(range(len(preds)))
+    candidates = sorted(
+        ((iou, i, j) for i in pred_ids for j in range(len(gts))
+         if (iou := interval_iou(preds[i], gts[j])) > min_iou),
+        key=lambda c: -c[0],
+    )
+    used_p: set[int] = set()
+    used_g: set[int] = set()
+    pairs: list[tuple[int, int]] = []
+    for _, i, j in candidates:
+        if i in used_p or j in used_g:
+            continue
+        used_p.add(i)
+        used_g.add(j)
+        pairs.append((i, j))
+    return MatchResult(tp=len(pairs), fp=len(pred_ids) - len(pairs), fn=len(gts) - len(pairs),
+                       pairs=sorted(pairs))

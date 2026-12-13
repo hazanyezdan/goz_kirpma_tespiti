@@ -8,7 +8,8 @@ Adımlar:
     precision / recall / F1 hesaplanır.
  3) Dürüst genelleme tahmini: "en iyi ayar" aynı veride seçilince sonuç
     iyimser olur. Bu yüzden video-dışarıda-bırak (LOVO) çapraz doğrulama da
-    yapılır: ayar 7 videoda seçilir, 8. videoda ölçülür; 8 kez tekrarlanır.
+    yapılır: ayar 7 videoda seçilir, 8. videoda ölçülür; 8 kez tekrarlanır. Her kişinin
+    2 videosu olduğundan kişi-dışarıda-bırak (LOSO, 4 kat) da yapılır.
  4) Grafikler: EAR-zaman (etiketli kırpmalar işaretli), F1 ısı haritası,
     EAR vs Haar video bazında, açık/kapalı EAR dağılımı.
 
@@ -42,11 +43,14 @@ import _bootstrap  # noqa: F401, E402
 from blink.baseline_haar import HAAR_THRESHOLD  # noqa: E402
 from blink.config import DATA_DIR, RESULTS_DIR, ROOT_DIR, DetectorConfig, EvalConfig  # noqa: E402
 from blink.detector import detect_blinks  # noqa: E402
-from blink.metrics import match_blinks  # noqa: E402
+from blink.metrics import match_blinks, match_blinks_iou  # noqa: E402
 
 CACHE_DIR = RESULTS_DIR / "cache"
 FIG_DIR = RESULTS_DIR / "figures"
-POLICIES = ("all", "full_only")
+# all: ana sonuç (birebir + tolerans) · full_only: yarım kırpmalar önemsiz ·
+# paper: Soukupová (2016) tez protokolü, IoU > 0.2 birebir (yalnızca makaleyle kıyas için)
+POLICIES = ("all", "full_only", "paper")
+CV_POLICIES = ("all", "full_only")
 
 
 # --- 1) Sinyal çıkarımı -----------------------------------------------------------
@@ -112,9 +116,12 @@ def evaluate_grid(index, signals, labels, ecfg: EvalConfig, base: DetectorConfig
             gts = list(zip(lab.start_frame, lab.end_frame))
             tol = int(round(ecfg.tolerance_s * v.fps))
             for pol in POLICIES:
-                ignore = (~lab.full_closure).tolist() if pol == "full_only" else None
-                m = match_blinks(preds, gts, tol, ignore, (v.annot_start, v.annot_end))
-                rows.append({**setting, "video_id": v.video_id, "policy": pol,
+                if pol == "paper":
+                    m = match_blinks_iou(preds, gts, 0.2, (v.annot_start, v.annot_end))
+                else:
+                    ignore = (~lab.full_closure).tolist() if pol == "full_only" else None
+                    m = match_blinks(preds, gts, tol, ignore, (v.annot_start, v.annot_end))
+                rows.append({**setting, "video_id": v.video_id, "subject": v.subject, "policy": pol,
                              "TP": m.tp, "FP": m.fp, "FN": m.fn})
         if k % 20 == 0:
             print(f"\r  ayar {k + 1}/{len(grid)}", end="", flush=True)
@@ -139,26 +146,59 @@ def aggregate(per_video: pd.DataFrame) -> pd.DataFrame:
     return add_prf(agg)
 
 
-def leave_one_video_out(per_video: pd.DataFrame, family: dict) -> pd.DataFrame:
-    """Ayar seçimini eğitim videolarında yapıp test videosunda ölçer."""
+def leave_one_group_out(per_video: pd.DataFrame, family: dict, group_col: str) -> pd.DataFrame:
+    """Ayarı eğitim gruplarında seçip dışarıda bırakılan grupta ölçer.
+
+    group_col="video_id": video-dışarıda-bırak (LOVO, 8 kat).
+    group_col="subject" : kişi-dışarıda-bırak (LOSO, 4 kat). Eyeblink8'de her kişinin
+    2 videosu var; LOVO'da test edilen kişinin diğer videosu eğitimde kalır ve kişiye
+    özgü göz yapısı ayar seçimine sızar. LOSO bu sızıntıyı engeller: yeni bir kişide
+    beklenecek başarının daha dürüst tahminidir.
+    """
     sub = per_video.copy()
     for k, v in family.items():
         sub = sub[sub[k] == v]
     rows = []
-    for test_vid in sorted(sub.video_id.unique()):
-        train = add_prf(sub[sub.video_id != test_vid].groupby(KEYS, as_index=False)[["TP", "FP", "FN"]].sum())
+    for g in sorted(sub[group_col].unique()):
+        train = add_prf(sub[sub[group_col] != g].groupby(KEYS, as_index=False)[["TP", "FP", "FN"]].sum())
         best = train.sort_values(["F1", "N"], ascending=[False, True]).iloc[0]
-        test = sub[(sub.video_id == test_vid)]
+        test = sub[sub[group_col] == g]
         for k in KEYS:
             test = test[test[k] == best[k]]
-        rows.append({"video_id": test_vid, "chosen_param": best["param"], "chosen_N": int(best["N"]),
-                     **test[["TP", "FP", "FN"]].iloc[0].to_dict()})
-    return pd.DataFrame(rows)
+        rows.append({"group": g, "chosen_param": best["param"], "chosen_N": int(best["N"]),
+                     **test[["TP", "FP", "FN"]].sum().to_dict()})
+    return add_prf(pd.DataFrame(rows))
+
+
+def cv_summary(folds: pd.DataFrame) -> dict:
+    """Katların TP/FP/FN toplamından mikro P/R/F1 ve seçilen ayarlar."""
+    tp, fp, fn = folds.TP.sum(), folds.FP.sum(), folds.FN.sum()
+    p, r = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+    return {"TP": tp, "FP": fp, "FN": fn, "precision": p, "recall": r,
+            "F1": 2 * p * r / max(p + r, 1e-9), "worst_fold_F1": folds.F1.min(),
+            "chosen_settings": ", ".join(sorted({f"{c:.2f}/N={n}" for c, n in
+                                                 zip(folds.chosen_param, folds.chosen_N)}))}
+
+
+def subject_robustness(per_video: pd.DataFrame, family: dict, policy: str = "all") -> pd.DataFrame:
+    """Her ayar için genel F1 ile kişi bazında F1'in ortalaması ve en kötüsü.
+
+    Varsayılan ayar seçimi için kullanılır: bir arayüz varsayılanı tanımadığı yeni
+    kişilerde de çalışmalı; bu yüzden yalnızca genel F1'e değil en kötü kişiye de bakılır.
+    """
+    sub = per_video[per_video.policy == policy]
+    for k, v in family.items():
+        sub = sub[sub[k] == v]
+    per_subj = add_prf(sub.groupby(KEYS + ["subject"], as_index=False)[["TP", "FP", "FN"]].sum())
+    overall = add_prf(sub.groupby(KEYS, as_index=False)[["TP", "FP", "FN"]].sum())
+    stats = per_subj.groupby(KEYS).F1.agg(subject_mean_F1="mean", subject_min_F1="min").reset_index()
+    wide = per_subj.pivot_table(index=KEYS, columns="subject", values="F1").add_prefix("F1_").reset_index()
+    return overall[KEYS + ["precision", "recall", "F1"]].merge(stats, on=KEYS).merge(wide, on=KEYS)
 
 
 def calib_sensitivity(index, signals, labels, ecfg: EvalConfig, base: DetectorConfig,
                       seconds_list: list[float]) -> pd.DataFrame:
-    """Kalibrasyon süresinin etkisi: her süre için tüm oran × N ızgarası + LOVO.
+    """Kalibrasyon süresinin etkisi: her süre için tüm oran × N ızgarası + LOVO/LOSO.
 
     NEDEN: Kalibrasyon penceresi temsilî değilse (kişi kameraya bakmıyorsa) açık göz
     EAR'ı yanlış ölçülür ve eşik kayar. Süreyi uzatmak bu riski azaltır ama ilk
@@ -174,13 +214,60 @@ def calib_sensitivity(index, signals, labels, ecfg: EvalConfig, base: DetectorCo
         agg = add_prf(pv.groupby(KEYS, as_index=False)[["TP", "FP", "FN"]].sum())
         best = agg.sort_values(["F1", "N"], ascending=[False, True]).iloc[0]
         dflt = agg[np.isclose(agg.param, base.threshold_ratio) & (agg.N == base.consec_frames)].iloc[0]
-        lv = leave_one_video_out(pv, {"method": "EAR", "mode": "calibrated"})
-        tp, fp, fn = lv.TP.sum(), lv.FP.sum(), lv.FN.sum()
-        p, r = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+        fam = {"method": "EAR", "mode": "calibrated"}
+        lovo = cv_summary(leave_one_group_out(pv, fam, "video_id"))
+        loso = cv_summary(leave_one_group_out(pv, fam, "subject"))
         rows.append({"calib_seconds": sec, "default_F1": dflt.F1,
                      "best_param": best.param, "best_N": int(best.N), "best_F1": best.F1,
-                     "LOVO_precision": p, "LOVO_recall": r, "LOVO_F1": 2 * p * r / max(p + r, 1e-9)})
+                     "LOVO_F1": lovo["F1"], "LOSO_F1": loso["F1"], "LOSO_worst_subject_F1": loso["worst_fold_F1"]})
     return pd.DataFrame(rows)
+
+
+# Soukupová'nın tezi / teknik raporu (CTU-CMP-2016-05, Tablo 5.1): Eyeblink8 üzerinde en
+# yüksek F1'i veren çalışma noktaları. CVWW 2016 makalesi aynı sonuçları yalnızca grafik
+# (Şekil 8b) olarak verir; sayılar bu tablodan alınmıştır. Eşik, test verisinde seçilmiştir.
+# Landmark: Intraface (tez Bölüm 5.2). Tez, protokoller farklı olduğu için diğer yöntemlerle
+# karşılaştırmanın "yalnızca açıklayıcı" olduğunu belirtir; bu kıyas da öyledir.
+PAPER_EYEBLINK8 = [
+    {"kaynak": "Soukupová (2016), EAR eşikleme", "landmark": "Intraface", "precision": 0.779,
+     "recall": 0.779, "not": "eşik 0.08, test verisinde en iyi F1 noktası"},
+    {"kaynak": "Soukupová (2016), EAR SVM", "landmark": "Intraface", "precision": 0.943,
+     "recall": 0.962, "not": "13 karelik (±6) EAR penceresi, ZJU+Silesian ile eğitim (çapraz veri seti)"},
+]
+
+
+def paper_comparison(agg: pd.DataFrame, base: DetectorConfig) -> pd.DataFrame:
+    """Bizim sonuçlarımızı tezin protokolüyle (IoU > 0.2, birebir) puanlayıp makale sayılarıyla
+    yan yana koyar. Protokolün etkisini görmek için aynı ayarın bizim ana protokolümüzdeki
+    (±0.2 s tolerans) F1'i de ayrı sütunda verilir.
+    """
+    rows = [{**r, "F1": 2 * r["precision"] * r["recall"] / (r["precision"] + r["recall"])}
+            for r in PAPER_EYEBLINK8]
+
+    def pick(policy: str, mode: str, param: float | None, n: int | None) -> pd.Series:
+        sel = agg[(agg.policy == policy) & (agg.method == "EAR") & (agg["mode"] == mode)]
+        if n is not None:
+            sel = sel[sel.N == n]
+        if param is not None:
+            return sel[np.isclose(sel.param, param)].iloc[0]
+        return sel.sort_values(["F1", "N"], ascending=[False, True]).iloc[0]
+
+    # 1) Makaledeki eşiklemenin karşılığı: kare bazlı sabit eşik (N=1), eşik test verisinde
+    #    (makale protokolüyle) seçilir; makale de böyle yapmıştır.
+    thr = pick("paper", "fixed", None, 1)
+    # 2) Bizim varsayılanımız: ayar bu protokole göre seçilmedi.
+    dflt = pick("paper", "calibrated", base.threshold_ratio, base.consec_frames)
+    for label, r, note in (
+        ("Bizim, EAR sabit eşik (N=1)", thr, f"eşik {thr.param:.2f}; makaledeki eşiklemenin karşılığı, "
+                                             "test verisinde en iyi eşik"),
+        ("Bizim, EAR kalibre (varsayılan)", dflt, f"oran {dflt.param:.2f}, N={int(dflt.N)}; "
+                                                 "ayar bu protokole göre seçilmedi"),
+    ):
+        own = pick("all", r["mode"], r.param, int(r.N))
+        rows.append({"kaynak": label, "landmark": "MediaPipe", "precision": r.precision, "recall": r.recall,
+                     "F1": r.F1, "F1_bizim_protokol": own.F1, "not": note})
+    cols = ["kaynak", "landmark", "precision", "recall", "F1", "F1_bizim_protokol", "not"]
+    return pd.DataFrame(rows).reindex(columns=cols).round(3)
 
 
 # --- 4) Grafikler ------------------------------------------------------------------
@@ -356,7 +443,7 @@ def main() -> None:
         "EAR sabit": {"method": "EAR", "mode": "fixed"},
         "Haar": {"method": "Haar"},
     }
-    best_rows, summary_lines, lovo_rows = [], [], []
+    best_rows, cv_rows, fold_rows = [], [], []
     for pol in POLICIES:
         a = agg[agg.policy == pol]
         for name, fam in families.items():
@@ -366,17 +453,22 @@ def main() -> None:
             best = sub.sort_values(["F1", "N"], ascending=[False, True]).iloc[0]
             best_rows.append({"policy": pol, "family": name, **best[KEYS + ["TP", "FP", "FN", "precision",
                                                                             "recall", "F1"]].to_dict()})
-            lv = leave_one_video_out(per_video[per_video.policy == pol], fam)
-            tp, fp, fn = lv.TP.sum(), lv.FP.sum(), lv.FN.sum()
-            p, r = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
-            lovo_rows.append({"policy": pol, "family": name, "TP": tp, "FP": fp, "FN": fn,
-                              "precision": p, "recall": r, "F1": 2 * p * r / max(p + r, 1e-9),
-                              "chosen_settings": ", ".join(sorted({f"{c:.2f}/N={n}" for c, n in
-                                                                   zip(lv.chosen_param, lv.chosen_N)}))})
+            if pol not in CV_POLICIES:
+                continue
+            for cv, col in (("LOVO", "video_id"), ("LOSO", "subject")):
+                folds = leave_one_group_out(per_video[per_video.policy == pol], fam, col)
+                cv_rows.append({"cv": cv, "policy": pol, "family": name, **cv_summary(folds)})
+                fold_rows.append(folds.assign(cv=cv, policy=pol, family=name))
     best_df = pd.DataFrame(best_rows)
-    lovo_df = pd.DataFrame(lovo_rows)
+    cv_df = pd.DataFrame(cv_rows)
+    folds_df = pd.concat(fold_rows)
     best_df.round(4).to_csv(RESULTS_DIR / "best_settings.csv", index=False)
-    lovo_df.round(4).to_csv(RESULTS_DIR / "lovo_cv.csv", index=False)
+    cv_df.round(4).to_csv(RESULTS_DIR / "cv_results.csv", index=False)
+    folds_df.round(4).to_csv(RESULTS_DIR / "cv_folds.csv", index=False)
+    robust = subject_robustness(per_video, families["EAR kalibre"])
+    robust.round(4).to_csv(RESULTS_DIR / "subject_robustness.csv", index=False)
+    paper_df = paper_comparison(agg, base)
+    paper_df.to_csv(RESULTS_DIR / "paper_comparison.csv", index=False)
 
     # Varsayılan ayar (config.py: oran 0.75, N=2) ve Haar varsayılanı (N=2).
     a_all = agg[agg.policy == "all"]
@@ -425,9 +517,17 @@ def main() -> None:
         to_markdown(best_df[best_df.policy == "all"][show]),
         "\n## En iyi ayarlar — yarım kırpmalar hariç (policy=full_only)\n",
         to_markdown(best_df[best_df.policy == "full_only"][show]),
-        "\n## Video-dışarıda-bırak çapraz doğrulama (dürüst genelleme tahmini)\n",
-        to_markdown(lovo_df[["policy", "family", "TP", "FP", "FN", "precision", "recall", "F1",
-                             "chosen_settings"]]),
+        "\n## Çapraz doğrulama: video-dışarıda-bırak (LOVO, 8 kat) ve kişi-dışarıda-bırak (LOSO, 4 kat)\n",
+        to_markdown(cv_df[["cv", "policy", "family", "TP", "FP", "FN", "precision", "recall", "F1",
+                           "worst_fold_F1", "chosen_settings"]]),
+        "\n## LOSO katları (policy=all)\n",
+        to_markdown(folds_df[(folds_df.cv == "LOSO") & (folds_df.policy == "all")][
+            ["family", "group", "chosen_param", "chosen_N", "TP", "FP", "FN", "precision", "recall", "F1"]]),
+        "\n## Kişi bazında sağlamlık (EAR kalibre, policy=all; ilk 10, en kötü kişi F1'ine göre)\n",
+        to_markdown(robust.sort_values(["subject_min_F1", "F1"], ascending=False).head(10)),
+        "\n## Soukupová & Čech (2016) ile karşılaştırma (tez protokolü: IoU > 0.2, birebir; "
+        "makale sayıları CTU-CMP-2016-05 Tablo 5.1, Intraface)\n",
+        to_markdown(paper_df),
         f"\n## Varsayılan ayar (config.py: kalibre, oran {base.threshold_ratio}, N={base.consec_frames}, "
         f"kalibrasyon {base.calib_seconds:g} s), policy=all\n",
         to_markdown(default[["param", "N", "TP", "FP", "FN", "precision", "recall", "F1"]]),
@@ -446,8 +546,12 @@ def main() -> None:
     print("\n=== En iyi ayarlar (policy=all) ===")
     for _, r in agg[agg.policy == "all"].sort_values("F1", ascending=False).groupby(["method", "mode"]).head(1).iterrows():
         print(fmt_row(r))
-    print("\n=== LOVO çapraz doğrulama ===")
-    print(lovo_df.round(3).to_string(index=False))
+    print("\n=== Çapraz doğrulama (LOVO / LOSO) ===")
+    print(cv_df.drop(columns=["chosen_settings"]).round(3).to_string(index=False))
+    print("\n=== Kişi bazında sağlamlık (EAR kalibre, en kötü kişi F1'ine göre ilk 8) ===")
+    print(robust.sort_values(["subject_min_F1", "F1"], ascending=False).head(8).round(3).to_string(index=False))
+    print("\n=== Makale karşılaştırması ===")
+    print(paper_df.to_string(index=False))
     print("\n=== Kalibrasyon süresi duyarlılığı ===")
     print(sens.round(3).to_string(index=False))
     print(f"\nÇıktılar: {RESULTS_DIR}  (rapor: results.md)")

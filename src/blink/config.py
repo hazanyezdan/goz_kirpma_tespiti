@@ -42,9 +42,11 @@ class DetectorConfig:
     # düşük çıkar. Eyeblink8 ızgara taramasında en iyi sabit eşik 0.16 (F1 0.923).
     fixed_threshold: float = 0.16
     # Kalibre eşik oranı: eşik = oran × açık göz EAR'ı. Kişiden kişiye göz şekli
-    # değiştiği için oransal eşik daha sağlamdır. Eyeblink8'de 0.55-0.70 arası
-    # bir plato var (F1 ≈ 0.90); platonun ortası 0.65 seçildi (0.75: F1 0.884).
-    threshold_ratio: float = 0.65
+    # değiştiği için oransal eşik daha sağlamdır. Seçim kuralı (results/subject_robustness.csv):
+    # N=2 sabitken, en kötü kişinin F1'ini en yükseğe çıkaran oran. Eyeblink8'de bu 0.70:
+    # genel F1 0.905 (0.55-0.70 platosunda), en kötü kişi F1 0.878 (0.65'te 0.828).
+    # Bu seçim tüm veri kullanılarak yapıldı; seçim sürecinin dürüst tahmini LOSO F1'dir.
+    threshold_ratio: float = 0.70
     # Kalibrasyon süresi (s): ilk ~3 s'de kişinin göz açık hâli ölçülür.
     # Daha uzun süre (ör. 10 s) daha temsilî ölçer (Eyeblink8 LOVO F1 0.879 -> 0.903)
     # ama ilk sonuç gecikir. Bkz. results/calib_sensitivity.csv.
