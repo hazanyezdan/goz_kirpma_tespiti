@@ -156,6 +156,33 @@ def leave_one_video_out(per_video: pd.DataFrame, family: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def calib_sensitivity(index, signals, labels, ecfg: EvalConfig, base: DetectorConfig,
+                      seconds_list: list[float]) -> pd.DataFrame:
+    """Kalibrasyon süresinin etkisi: her süre için tüm oran × N ızgarası + LOVO.
+
+    NEDEN: Kalibrasyon penceresi temsilî değilse (kişi kameraya bakmıyorsa) açık göz
+    EAR'ı yanlış ölçülür ve eşik kayar. Süreyi uzatmak bu riski azaltır ama ilk
+    sonucu geciktirir; bu ödünleşimi ölçüyoruz.
+    """
+    rows = []
+    for sec in seconds_list:
+        b = replace(base, calib_seconds=sec)
+        sub_cfg = EvalConfig(tolerance_s=ecfg.tolerance_s, ratios=ecfg.ratios,
+                             fixed_thresholds=[], consec_values=ecfg.consec_values)
+        pv = evaluate_grid(index, signals, labels, sub_cfg, b)
+        pv = pv[(pv.policy == "all") & (pv["mode"] == "calibrated")]
+        agg = add_prf(pv.groupby(KEYS, as_index=False)[["TP", "FP", "FN"]].sum())
+        best = agg.sort_values(["F1", "N"], ascending=[False, True]).iloc[0]
+        dflt = agg[np.isclose(agg.param, base.threshold_ratio) & (agg.N == base.consec_frames)].iloc[0]
+        lv = leave_one_video_out(pv, {"method": "EAR", "mode": "calibrated"})
+        tp, fp, fn = lv.TP.sum(), lv.FP.sum(), lv.FN.sum()
+        p, r = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+        rows.append({"calib_seconds": sec, "default_F1": dflt.F1,
+                     "best_param": best.param, "best_N": int(best.N), "best_F1": best.F1,
+                     "LOVO_precision": p, "LOVO_recall": r, "LOVO_F1": 2 * p * r / max(p + r, 1e-9)})
+    return pd.DataFrame(rows)
+
+
 # --- 4) Grafikler ------------------------------------------------------------------
 
 def plot_signal(video_id, sig, lab, fps, ear_preds, ear_thr, haar_preds, window_s, out: Path):
@@ -207,12 +234,13 @@ def plot_heatmap(agg: pd.DataFrame, out: Path) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(12, 3.8))
     for ax, mode, xl in zip(axes, ("calibrated", "fixed"), ("eşik oranı (× açık göz EAR)", "sabit eşik")):
         piv = sub[sub["mode"] == mode].pivot(index="N", columns="param", values="F1")
-        im = ax.imshow(piv.values, cmap="viridis", vmin=0, vmax=1, aspect="auto")
+        # Renk aralığı dar tutulur: F1 farkları 0.7-0.95 arasında, 0-1 ölçeğinde görünmezdi.
+        im = ax.imshow(piv.values, cmap="viridis", vmin=0.7, vmax=0.95, aspect="auto")
         ax.set_xticks(range(len(piv.columns)), [f"{c:.2f}" for c in piv.columns])
         ax.set_yticks(range(len(piv.index)), piv.index)
         for (i, j), val in np.ndenumerate(piv.values):
             ax.text(j, i, f"{val:.2f}", ha="center", va="center", fontsize=8,
-                    color="white" if val < 0.6 else "black")
+                    color="white" if val < 0.85 else "black")
         ax.set_xlabel(xl)
         ax.set_ylabel("N (ardışık kare)")
         ax.set_title(f"EAR F1 — {'kalibre' if mode == 'calibrated' else 'sabit'} eşik")
@@ -279,7 +307,15 @@ def to_markdown(df: pd.DataFrame) -> str:
     cols = list(df.columns)
     lines = ["| " + " | ".join(cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
     for _, r in df.iterrows():
-        lines.append("| " + " | ".join(f"{x:.3f}" if isinstance(x, float) else str(x) for x in r) + " |")
+        cells = []
+        for c, x in zip(cols, r):
+            if c in ("TP", "FP", "FN", "N"):
+                cells.append(str(int(x)))  # sayımlar tam sayı gösterilsin
+            elif isinstance(x, (float, np.floating)):
+                cells.append(f"{x:.3f}")
+            else:
+                cells.append(str(x))
+        lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 
@@ -293,6 +329,8 @@ def main() -> None:
     ap.add_argument("--ratios", type=float, nargs="+", default=ecfg.ratios)
     ap.add_argument("--fixed-thresholds", type=float, nargs="+", default=ecfg.fixed_thresholds)
     ap.add_argument("--consec-values", type=int, nargs="+", default=ecfg.consec_values)
+    ap.add_argument("--calib-seconds-values", type=float, nargs="+", default=[3.0, 5.0, 10.0],
+                    help="Kalibrasyon süresi duyarlılık analizi için denenecek süreler")
     ap.add_argument("--plot-window-s", type=float, default=40.0)
     args = ap.parse_args()
     ecfg = EvalConfig(tolerance_s=args.tolerance_s, ratios=args.ratios,
@@ -390,11 +428,16 @@ def main() -> None:
         "\n## Video-dışarıda-bırak çapraz doğrulama (dürüst genelleme tahmini)\n",
         to_markdown(lovo_df[["policy", "family", "TP", "FP", "FN", "precision", "recall", "F1",
                              "chosen_settings"]]),
-        "\n## Varsayılan ayar (config.py: kalibre, oran 0.75, N=2), policy=all\n",
+        f"\n## Varsayılan ayar (config.py: kalibre, oran {base.threshold_ratio}, N={base.consec_frames}, "
+        f"kalibrasyon {base.calib_seconds:g} s), policy=all\n",
         to_markdown(default[["param", "N", "TP", "FP", "FN", "precision", "recall", "F1"]]),
         "\n## Video bazında (en iyi EAR kalibre vs en iyi Haar), policy=all\n",
         to_markdown(pv[["label", "video_id", "TP", "FP", "FN", "precision", "recall", "F1"]]),
     ]
+    sens = calib_sensitivity(index, signals, labels, ecfg, base, args.calib_seconds_values)
+    sens.round(4).to_csv(RESULTS_DIR / "calib_sensitivity.csv", index=False)
+    report += [f"\n## Kalibrasyon süresi duyarlılığı (policy=all; default = oran {base.threshold_ratio}, "
+               f"N={base.consec_frames})\n", to_markdown(sens)]
     face = pd.DataFrame([{"video_id": k, "mediapipe_face_%": 100 * s.face_found.mean(),
                           "haar_face_%": 100 * s.haar_score.notna().mean()} for k, s in signals.items()])
     report += ["\n## Yüz bulunma oranı (%)\n", to_markdown(face.round(2))]
@@ -405,6 +448,8 @@ def main() -> None:
         print(fmt_row(r))
     print("\n=== LOVO çapraz doğrulama ===")
     print(lovo_df.round(3).to_string(index=False))
+    print("\n=== Kalibrasyon süresi duyarlılığı ===")
+    print(sens.round(3).to_string(index=False))
     print(f"\nÇıktılar: {RESULTS_DIR}  (rapor: results.md)")
 
 

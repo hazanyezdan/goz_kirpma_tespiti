@@ -37,12 +37,17 @@ class DetectorConfig:
 
     # Eşik modu: "calibrated" -> açık göz EAR'ının oranı, "fixed" -> sabit değer.
     threshold_mode: str = "calibrated"
-    # Sabit eşik: literatürde EAR için yaygın kullanılan ~0.20-0.25 aralığı.
-    fixed_threshold: float = 0.21
-    # Kalibre eşik oranı: açık göz EAR'ının %75'i. Kişiden kişiye göz
-    # şekli değiştiği için mutlak eşik yerine oransal eşik daha sağlamdır.
-    threshold_ratio: float = 0.75
+    # Sabit eşik. Literatürdeki ~0.20-0.25 değerleri dlib'in 68 noktalı modeli
+    # içindir; MediaPipe'ın göz noktaları kapağa daha yakın olduğundan EAR daha
+    # düşük çıkar. Eyeblink8 ızgara taramasında en iyi sabit eşik 0.16 (F1 0.923).
+    fixed_threshold: float = 0.16
+    # Kalibre eşik oranı: eşik = oran × açık göz EAR'ı. Kişiden kişiye göz şekli
+    # değiştiği için oransal eşik daha sağlamdır. Eyeblink8'de 0.55-0.70 arası
+    # bir plato var (F1 ≈ 0.90); platonun ortası 0.65 seçildi (0.75: F1 0.884).
+    threshold_ratio: float = 0.65
     # Kalibrasyon süresi (s): ilk ~3 s'de kişinin göz açık hâli ölçülür.
+    # Daha uzun süre (ör. 10 s) daha temsilî ölçer (Eyeblink8 LOVO F1 0.879 -> 0.903)
+    # ama ilk sonuç gecikir. Bkz. results/calib_sensitivity.csv.
     calib_seconds: float = 3.0
     # Kalibrasyon penceresinde de kişi kırpabilir; bu kareler ortalamayı aşağı
     # çeker. Bu yüzden en düşük %X EAR değeri atılıp kalanın ortalaması alınır
@@ -81,10 +86,10 @@ class EvalConfig:
     tolerance_s: float = 0.2
     # Taranacak eşik oranları ve N değerleri (grid search).
     ratios: list[float] = field(
-        default_factory=lambda: [0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90]
+        default_factory=lambda: [0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85]
     )
     fixed_thresholds: list[float] = field(
-        default_factory=lambda: [0.15, 0.18, 0.20, 0.22, 0.25, 0.28]
+        default_factory=lambda: [0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.25]
     )
     consec_values: list[int] = field(default_factory=lambda: [1, 2, 3, 4])
 
