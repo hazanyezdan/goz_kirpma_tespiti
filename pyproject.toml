@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+# Testler `blink` paketini kurulum olmadan src/ altından bulsun.
+pythonpath = ["src", "scripts"]
+testpaths = ["tests"]

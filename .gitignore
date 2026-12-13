@@ -1,0 +1,18 @@
+# Sanal ortam ve Python önbellekleri
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Veri seti ve indirilen model: büyük dosyalar repoya girmez (lisans + boyut)
+data/*
+!data/README.md
+models/*.task
+
+# Ara çıktılar (büyük): kare bazlı EAR önbelleği ve işaretli videolar
+results/cache/
+results/**/*.mp4
+results/**/*.avi
+
+.DS_Store
