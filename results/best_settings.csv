@@ -1,0 +1,7 @@
+policy,family,method,mode,param,N,TP,FP,FN,precision,recall,F1
+all,EAR kalibre,EAR,calibrated,0.65,1,381,47,27,0.8902,0.9338,0.9115
+all,EAR sabit,EAR,fixed,0.16,2,378,33,30,0.9197,0.9265,0.9231
+all,Haar,Haar,fixed,0.25,3,220,730,188,0.2316,0.5392,0.324
+full_only,EAR kalibre,EAR,calibrated,0.55,1,368,34,20,0.9154,0.9485,0.9316
+full_only,EAR sabit,EAR,fixed,0.14,1,373,30,15,0.9256,0.9613,0.9431
+full_only,Haar,Haar,fixed,0.25,3,208,730,180,0.2217,0.5361,0.3137

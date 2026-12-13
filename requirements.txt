@@ -1,0 +1,13 @@
+# Görüntü işleme ve yüz landmark çıkarımı
+opencv-contrib-python>=4.8   # MediaPipe zaten bu paketi ister; ikinci bir cv2 paketi çakışır
+mediapipe>=0.10.14   # FaceLandmarker (Tasks API) için
+# Sayısal hesap, tablo, grafik
+numpy>=1.24
+pandas>=2.0
+matplotlib>=3.7
+# Testler
+pytest>=7.4
+# Arayüz (2. adım)
+streamlit>=1.49            # width="stretch" parametresi için
+streamlit-webrtc>=0.47   # tarayıcı kamerası (WebRTC)
+av>=12                   # WebRTC kareleri + tarayıcıda oynayan H.264 video yazımı
