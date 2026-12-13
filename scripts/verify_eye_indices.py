@@ -89,18 +89,20 @@ def main(step: int) -> None:
     if sample_img is not None:
         frame, lm = sample_img
         eye_pts = lm[list(RIGHT_EYE_IDX + LEFT_EYE_IDX)]
-        x0, y0 = eye_pts.min(0).astype(int) - 25
-        x1, y1 = eye_pts.max(0).astype(int) + 25
-        s = 4  # önce kırp + büyüt, sonra çiz: yazılar keskin kalsın
+        x0, y0 = eye_pts.min(0).astype(int) - 30
+        x1, y1 = eye_pts.max(0).astype(int) + 30
+        s = 5  # önce kırp + büyüt, sonra çiz: yazılar keskin kalsın
         crop = cv2.resize(frame[y0:y1, x0:x1], None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)
         for idx_set, col in ((LEFT_EYE_IDX, (0, 255, 0)), (RIGHT_EYE_IDX, (255, 160, 0))):
             pts = ((lm[list(idx_set)] - [x0, y0]) * s).astype(int)
             cv2.polylines(crop, [pts.reshape(-1, 1, 2)], True, col, 1, cv2.LINE_AA)
             for k, (i, (x, y)) in enumerate(zip(idx_set, pts)):
                 cv2.circle(crop, (x, y), 4, (0, 255, 255), -1, cv2.LINE_AA)
-                dy = -10 if k in (1, 2) else 22
-                cv2.putText(crop, f"p{k + 1}({i})", (x - 25, y + dy), cv2.FONT_HERSHEY_SIMPLEX,
-                            0.45, col, 1, cv2.LINE_AA)
+                # Etiket konumu: p1 solda, p4 sağda, p2/p3 üstte, p5/p6 altta (çakışmasın).
+                dx, dy = {0: (-75, 5), 1: (-60, -14), 2: (5, -14),
+                          3: (10, 5), 4: (5, 24), 5: (-60, 24)}[k]
+                cv2.putText(crop, f"p{k + 1}({i})", (x + dx, y + dy), cv2.FONT_HERSHEY_SIMPLEX,
+                            0.42, col, 1, cv2.LINE_AA)
         cv2.imwrite(str(out_dir / "eye_indices.png"), crop)
     print(f"Kaydedildi: {out_dir}")
 
