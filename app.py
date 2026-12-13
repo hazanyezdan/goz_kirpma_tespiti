@@ -544,7 +544,7 @@ def tab_results() -> None:
         st.info("Henüz değerlendirme yapılmamış. `python scripts/evaluate.py` çalıştırın.")
         return
     best = pd.read_csv(RESULTS_DIR / "best_settings.csv")
-    lovo = pd.read_csv(RESULTS_DIR / "lovo_cv.csv")
+    cv = pd.read_csv(RESULTS_DIR / "cv_results.csv") if (RESULTS_DIR / "cv_results.csv").exists() else None
     grid = pd.read_csv(RESULTS_DIR / "eval_grid.csv")
     idx = pd.read_csv(DATA_DIR / "labels" / "index.csv") if (DATA_DIR / "labels" / "index.csv").exists() else None
     if idx is not None:
@@ -573,14 +573,9 @@ def tab_results() -> None:
                  .background_gradient(subset=["F1"], cmap="Greens", vmin=0.2, vmax=1.0),
                  width="stretch", hide_index=True)
 
-    st.markdown("##### Video-dışarıda-bırak çapraz doğrulama (görülmemiş videoda başarı)")
-    lv = lovo[lovo.policy == policy].assign(Yöntem=lambda x: x.family.map(FAMILY_TR))
-    st.dataframe(lv[["Yöntem", "TP", "FP", "FN", "precision", "recall", "F1", "chosen_settings"]]
-                 .rename(columns={"chosen_settings": "seçilen ayarlar (oran-eşik/N)"})
-                 .style.format({"precision": "{:.3f}", "recall": "{:.3f}", "F1": "{:.3f}"}),
-                 width="stretch", hide_index=True)
-    st.caption("Ayar 7 videoda seçilip 8. videoda ölçülür; 8 kez tekrarlanır. "
-               "Aynı veride seçilen 'en iyi' ayardan daha dürüst bir tahmindir.")
+    if cv is not None:
+        _render_cv(cv, policy)
+    _render_default_choice()
 
     figs = RESULTS_DIR / "figures"
     c1, c2 = st.columns(2)
@@ -595,9 +590,12 @@ def tab_results() -> None:
         st.markdown("##### Kalibrasyon süresi duyarlılığı")
         cs = pd.read_csv(RESULTS_DIR / "calib_sensitivity.csv").rename(columns={
             "calib_seconds": "kalibrasyon (s)", "default_F1": "varsayılan ayar F1",
-            "best_param": "en iyi oran", "best_N": "en iyi N", "best_F1": "en iyi F1"})
-        fmts = {c: "{:.3f}" for c in cs.columns} | {"kalibrasyon (s)": "{:g}", "en iyi N": "{:d}"}
+            "best_param": "en iyi oran", "best_N": "en iyi N", "best_F1": "en iyi F1",
+            "LOVO_F1": "LOVO F1", "LOSO_F1": "LOSO F1", "LOSO_worst_subject_F1": "LOSO en kötü kişi F1"})
+        fmts = {c: "{:.3f}" for c in cs.columns} | {"kalibrasyon (s)": "{:g}", "en iyi N": "{:d}",
+                                                     "en iyi oran": "{:.2f}"}
         st.dataframe(cs.style.format(fmts), width="stretch", hide_index=True)
+        st.caption("Uzun kalibrasyon açık göz EAR'ını daha iyi tahmin eder; 3 s kullanım kolaylığı için seçildi.")
     ears = sorted(figs.glob("ear_time_*.png"))
     if ears:
         st.markdown("##### EAR – zaman grafikleri (etiketli kırpmalar işaretli)")
@@ -607,6 +605,111 @@ def tab_results() -> None:
         with st.expander("Video bazında ayrıntılı tablo"):
             st.dataframe(pd.read_csv(RESULTS_DIR / "per_video_best.csv").style.format(precision=3),
                          width="stretch", hide_index=True)
+    _render_paper_comparison()
+    _render_error_analysis()
+
+
+def _render_cv(cv: pd.DataFrame, policy: str) -> None:
+    """LOVO ve LOSO'yu ayrı tablolarda gösterir.
+
+    Eyeblink8'de 8 video 4 kişiye aittir (her kişiden 2 video). LOVO'da test videosunun
+    sahibi eğitimde de bulunur; LOSO bu sızıntıyı kaldırdığı için yeni kullanıcıya daha
+    dürüst bir tahmindir.
+    """
+    fmt = {"precision": "{:.3f}", "recall": "{:.3f}", "F1": "{:.3f}", "en kötü kat F1": "{:.3f}"}
+    for name, title, note in [
+        ("LOVO", "Video-dışarıda-bırak (LOVO)",
+         "Ayar 7 videoda seçilip 8. videoda ölçülür (8 kat). Test videosunun sahibinin diğer videosu "
+         "eğitimde olduğu için iyimser olabilir."),
+        ("LOSO", "Kişi-dışarıda-bırak (LOSO)",
+         "Ayar 3 kişinin 6 videosunda seçilip 4. kişinin 2 videosunda ölçülür (4 kat). Hiç görülmemiş "
+         "bir kullanıcıdaki başarıyı en dürüst biçimde tahmin eder."),
+    ]:
+        d = cv[(cv.cv == name) & (cv.policy == policy)].assign(Yöntem=lambda x: x.family.map(FAMILY_TR))
+        if d.empty:
+            continue
+        st.markdown(f"##### {title}")
+        st.dataframe(d[["Yöntem", "TP", "FP", "FN", "precision", "recall", "F1", "worst_fold_F1",
+                        "chosen_settings"]]
+                     .rename(columns={"worst_fold_F1": "en kötü kat F1",
+                                      "chosen_settings": "katlarda seçilen ayarlar (oran-eşik/N)"})
+                     .style.format(fmt), width="stretch", hide_index=True)
+        st.caption(note)
+    folds = RESULTS_DIR / "cv_folds.csv"
+    if folds.exists():
+        with st.expander("LOSO katları (kişi bazında)"):
+            f = pd.read_csv(folds)
+            f = f[(f.cv == "LOSO") & (f.policy == policy)].assign(Yöntem=lambda x: x.family.map(FAMILY_TR))
+            st.dataframe(f[["Yöntem", "group", "chosen_param", "chosen_N", "TP", "FP", "FN", "precision",
+                            "recall", "F1"]].rename(columns={"group": "test kişisi", "chosen_param": "seçilen",
+                                                             "chosen_N": "N"})
+                         .style.format({"seçilen": "{:.2f}", "precision": "{:.3f}", "recall": "{:.3f}",
+                                        "F1": "{:.3f}"}), width="stretch", hide_index=True)
+
+
+def _render_default_choice() -> None:
+    """Varsayılan ayarın neden seçildiğini kişi bazında sağlamlık tablosuyla açıklar."""
+    path = RESULTS_DIR / "subject_robustness.csv"
+    if not path.exists():
+        return
+    st.markdown("##### Varsayılan ayar neden seçildi?")
+    d = DEFAULTS
+    st.markdown(
+        f"- **Kalibre mod:** sabit eşik tüm veride biraz daha iyi, ama LOSO'da en kötü kişide daha zayıf "
+        f"(0.720'ye karşı 0.773). Göz yapısı farklı yeni bir kullanıcıya kalibrasyon daha iyi uyum sağlar.\n"
+        f"- **Oran {d.threshold_ratio:.2f}:** N={d.consec_frames} sabitken **en kötü kişinin F1'ini** en yükseğe "
+        f"çıkaran oran. Ortalamayı değil en kötü kişiyi korumak, yeni kullanıcıda sürprizi azaltır.\n"
+        f"- **N={d.consec_frames}:** N=1 tüm veride aynı F1'i veriyor, ancak webcam'de tek karelik landmark "
+        f"titremesini kırpma saymamak için 2 kare istenir.\n"
+        "- Seçim tüm veriyle yapıldığından gerçekçi beklenti **LOSO F1**'dir, aşağıdaki tablodaki değil.")
+    r = pd.read_csv(path)
+    r = r[r["mode"] == "calibrated"].sort_values("subject_min_F1", ascending=False).head(8)
+    cols = ["param", "N", "precision", "recall", "F1", "subject_min_F1"] + [c for c in r.columns
+                                                                           if c.startswith("F1_K")]
+    r = r[cols].rename(columns={"param": "oran", "subject_min_F1": "en kötü kişi F1"})
+    st.dataframe(r.style.format({c: "{:.3f}" for c in r.columns if c not in ("oran", "N")} | {"oran": "{:.2f}"})
+                 .apply(lambda row: ["background-color: #d8f3dc"
+                                     if np.isclose(row["oran"], d.threshold_ratio) and row["N"] == d.consec_frames
+                                     else "" for _ in row], axis=1),
+                 width="stretch", hide_index=True)
+    st.caption("Kalibre mod, en kötü kişi F1'ine göre ilk 8 ayar. Yeşil satır: varsayılan.")
+
+
+def _render_paper_comparison() -> None:
+    """Soukupová & Čech (2016) ile karşılaştırma; yalnızca kaynakta doğrulanan sayılar."""
+    path = RESULTS_DIR / "paper_comparison.csv"
+    if not path.exists():
+        return
+    st.markdown("##### Soukupová & Čech (2016) ile karşılaştırma (Eyeblink8)")
+    p = pd.read_csv(path)
+    # Makale satırlarında "bizim protokol" sütunu yok: boş hücre "None" değil "–" görünsün.
+    p = p.rename(columns={"F1_bizim_protokol": "F1 (bizim protokol, ±0.2 s)"})
+    for c in ["precision", "recall", "F1", "F1 (bizim protokol, ±0.2 s)"]:
+        p[c] = p[c].map(lambda v: "–" if pd.isna(v) else f"{v:.3f}")
+    st.dataframe(p, width="stretch", hide_index=True)
+    st.caption(
+        "Makale sayıları: Soukupová (2016), teknik rapor CTU-CMP-2016-05, Tablo 5.1 (Eyeblink8, "
+        "Intraface landmark). Bizim P/R/F1 aynı protokolle hesaplandı: IoU > 0.2 olan çiftler, IoU'ya "
+        "göre birebir eşleştirme. Landmark dedektörü, etiket sayısı (394'e karşı 408) ve eşik "
+        "seçimi farklı olduğundan karşılaştırma yalnızca açıklayıcıdır.")
+
+
+def _render_error_analysis() -> None:
+    """Yanlış alarm / kaçırma nedenleri ve örnek kareler (scripts/analyze_errors.py)."""
+    ea = RESULTS_DIR / "error_analysis"
+    if not (ea / "summary.csv").exists():
+        return
+    st.markdown("##### Hata analizi (varsayılan ayar)")
+    st.dataframe(pd.read_csv(ea / "summary.csv").style.format({"oran_%": "{:.1f}"}),
+                 width="stretch", hide_index=True)
+    st.caption("Nedenler MediaPipe blendshape skorlarıyla atandı: mouthSmile ≥ 0.5 → gülümseme, "
+               "eyeLookDown ≥ 0.3 → aşağı bakma. Örneklerde sol kare 1.5 s önceki normal hâl, sağ kare alarm anı.")
+    imgs = [("fp_gulumseme.png", "Gülümseme: yanaklar alt göz kapağını iter"),
+            ("fp_asagi_bakma.png", "Aşağı bakma: üst kapak iner (içecek / göz ovma da bu grupta)"),
+            ("fp_diger.png", "Diğer yanlış alarmlar"),
+            ("fn_ornekler.png", "Kaçırılan kırpmalar: en kapalı kare")]
+    pick = st.selectbox("Örnek kareler", [c for f, c in imgs if (ea / f).exists()])
+    st.image(str(ea / dict((c, f) for f, c in imgs)[pick]))
 
 
 # =============================================================================
@@ -656,7 +759,8 @@ def tab_method() -> None:
 
     st.markdown("**3) Kalibrasyon.** İlk ~3 s'de açık göz EAR'ı ölçülür (en düşük %20 atılır, kırpmalar "
                 "ortalamayı düşürmesin) ve **eşik = oran × açık göz EAR** alınır. Böylece göz yapısı "
-                "farklı kişilere uyum sağlanır. Varsayılan oran 0.65 (Eyeblink8'de ölçülerek seçildi).")
+                f"farklı kişilere uyum sağlanır. Varsayılan oran {DEFAULTS.threshold_ratio:.2f} (Eyeblink8'de kişi bazında en kötü "
+                "sonucu iyileştirecek biçimde seçildi).")
     st.markdown("**4) Durum makinesi.** EAR **en az N ardışık kare** eşiğin altında kalıp tekrar açılırsa "
                 "1 kırpma sayılır. Tek karelik titremeler elenir, bir kırpma iki kez sayılmaz. "
                 "Yüz bulunamayan kareler durumu değiştirmez.")
