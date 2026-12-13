@@ -1,0 +1,1 @@
+# goz_kirpma_tespiti
