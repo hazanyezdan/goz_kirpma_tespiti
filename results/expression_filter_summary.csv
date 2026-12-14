@@ -1,6 +1,6 @@
 değerlendirme,filtre,TP,FP,FN,precision,recall,F1
-Tüm veri,kapalı,383.0,55.0,25.0,0.8744,0.9387,0.9054
-Tüm veri,açık (varsayılan eşikler),378.0,19.0,30.0,0.9521,0.9265,0.9391
-Tüm veri,"açık (bu veride en iyi eşikler, iyimser)",382.0,21.0,26.0,0.9479,0.9363,0.942
-LOSO (4 kat),kapalı,383.0,55.0,25.0,0.8744,0.9387,0.9054
-LOSO (4 kat),açık (eşikler 3 kişide seçildi),368.0,27.0,40.0,0.9316,0.902,0.9166
+Tüm veri,kapalı,385.0,58.0,23.0,0.8691,0.9436,0.9048
+Tüm veri,açık (varsayılan eşikler),380.0,18.0,28.0,0.9548,0.9314,0.9429
+Tüm veri,"açık (bu veride en iyi eşikler, iyimser)",384.0,20.0,24.0,0.9505,0.9412,0.9458
+LOSO (4 kat),kapalı,385.0,58.0,23.0,0.8691,0.9436,0.9048
+LOSO (4 kat),açık (eşikler 3 kişide seçildi),371.0,20.0,37.0,0.9488,0.9093,0.9287
