@@ -59,7 +59,13 @@ def _is_valid(ear: float | None) -> bool:
 
 
 class BlinkStateMachine:
-    """Sabit bir eşikle çalışan OPEN/CLOSING/CLOSED durum makinesi."""
+    """Sabit bir eşikle çalışan OPEN/CLOSING/CLOSED durum makinesi.
+
+    Bir kırpma = göz en az `consec_frames` (N) kare eşiğin altında kalır VE sonra açılır.
+    NEDEN N: tek karelik EAR düşüşü çoğu zaman landmark titremesidir, kırpma değil.
+    NEDEN açılma şartı: göz kapanır kapanmaz saymak, uzun kapanmayı ya da yüz kaybını
+    kırpma sanabilirdi; açılmayı beklemek her kırpmanın tam bir kez sayılmasını sağlar.
+    """
 
     def __init__(
         self, threshold: float, consec_frames: int = 2, long_closure_s: float = 0.4, max_missing_s: float = 0.5

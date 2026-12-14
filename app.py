@@ -1142,7 +1142,7 @@ def tab_video(s: Settings) -> None:
             try:
                 labels = read_labels(lab_up)
             except LabelError as e:
-                c2.error(f"Etiket dosyası kullanılamadı: {e} Analiz etiketsiz yapılacak.")
+                c2.error(f"Etiket dosyası kullanılamadı: {str(e).rstrip('.')}. Analiz etiketsiz yapılacak.")
     else:
         n_blinks = samples.set_index("video_id").n_blinks
         vid = c1.selectbox("Video", samples.video_id, format_func=lambda v: f"{v} ({int(n_blinks[v])} etiketli kırpma)")
