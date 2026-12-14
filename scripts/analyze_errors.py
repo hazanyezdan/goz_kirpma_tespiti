@@ -41,7 +41,9 @@ import _bootstrap  # noqa: F401
 from blink.config import DATA_DIR, LEFT_EYE_IDX, MODEL_PATH, RESULTS_DIR, RIGHT_EYE_IDX, ROOT_DIR, \
     DetectorConfig, EvalConfig
 from blink.detector import detect_blinks
+from blink.landmarks import load_model_bytes
 from blink.metrics import match_blinks
+from blink.video import imwrite, open_video
 
 OUT_DIR = RESULTS_DIR / "error_analysis"
 CACHE_DIR = RESULTS_DIR / "cache"
@@ -67,7 +69,7 @@ class FaceAnalyzer:
         from mediapipe.tasks.python import BaseOptions, vision
         self._mp = mp
         opt = vision.FaceLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(MODEL_PATH)),
+            base_options=BaseOptions(model_asset_buffer=load_model_bytes(str(MODEL_PATH.resolve()))),
             running_mode=vision.RunningMode.IMAGE, num_faces=1, output_face_blendshapes=True)
         self.lm = vision.FaceLandmarker.create_from_options(opt)
 
@@ -86,7 +88,7 @@ class FaceAnalyzer:
 
 
 def read_frame(video: str, idx: int) -> np.ndarray | None:
-    cap = cv2.VideoCapture(str(ROOT_DIR / video))
+    cap = open_video(ROOT_DIR / video)
     cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
     ok, frame = cap.read()
     cap.release()
@@ -243,7 +245,7 @@ def main(per_category: int) -> None:
                 tiles.append(cv2.copyMakeBorder(pair, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=(255, 255, 255)))
             n = int((fp.category == cat).sum())
             img = montage(tiles, 2, f"Yanlis alarm: {FP_LABELS[cat]} ({n} adet) - sol: normal, sag: alarm ani")
-            cv2.imwrite(str(OUT_DIR / f"fp_{cat}.png"), img)
+            imwrite(OUT_DIR / f"fp_{cat}.png", img)
 
         # Kaçırılan kırpma örnekleri (en düşük EAR karesi)
         tiles = []
@@ -255,7 +257,7 @@ def main(per_category: int) -> None:
                                                           f"{FN_LABELS[r.category]}",
                                                           f"EAR {r.min_ear:.3f} esik {r.threshold:.3f}"]))
         if tiles:
-            cv2.imwrite(str(OUT_DIR / "fn_ornekler.png"),
+            imwrite(OUT_DIR / "fn_ornekler.png",
                         montage(tiles, 4, f"Kacirilan kirpmalar ({len(fn)} adet): en kapali kare"))
     finally:
         analyzer.close()

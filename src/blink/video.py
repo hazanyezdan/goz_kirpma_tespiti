@@ -7,6 +7,7 @@ Hat: kare -> FaceLandmarker -> 478 nokta -> EAR (iki göz ort.) -> BlinkDetector
 from __future__ import annotations
 
 import math
+import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,6 +43,61 @@ class FrameInfo:
     blendshapes: dict | None = None  # yalnızca LandmarkerConfig.output_blendshapes açıksa
 
 
+def _short_windows_path(path: str) -> str:
+    """Windows'ta yolun kısa (8.3, yalnızca ASCII) adını döndürür; olmazsa yolu aynen döndürür."""
+    try:
+        import ctypes
+
+        buf = ctypes.create_unicode_buffer(1024)
+        n = ctypes.windll.kernel32.GetShortPathNameW(path, buf, len(buf))  # type: ignore[attr-defined]
+        if 0 < n < len(buf) and buf.value.isascii():
+            return buf.value
+    except Exception:  # ctypes/kısa ad yoksa (ör. kısa adlar kapalı bir disk) asıl yol denenir
+        pass
+    return path
+
+
+def open_video(path: str | Path) -> cv2.VideoCapture:
+    """Videoyu açar. NEDEN ayrı fonksiyon: Windows'ta OpenCV, Türkçe karakterli yolları
+    ("Masaüstü", "Ömer") bazı sürümlerde açamıyor; o durumda yolun ASCII kısa adı denenir.
+
+    Raises:
+        FileNotFoundError: Dosya yok, bozuk ya da desteklenmeyen biçimde.
+    """
+    p = str(path)
+    if not Path(p).exists():
+        raise FileNotFoundError(f"Video bulunamadı: {Path(p).name}")
+    cap = cv2.VideoCapture(p)
+    if not cap.isOpened() and os.name == "nt" and not p.isascii():
+        cap = cv2.VideoCapture(_short_windows_path(p))
+    if not cap.isOpened():
+        raise FileNotFoundError(
+            f"Video açılamadı: {Path(p).name} (dosya bozuk ya da desteklenmeyen bir biçimde olabilir)."
+        )
+    return cap
+
+
+def video_info(path: str | Path) -> tuple[float, int]:
+    """(fps, toplam kare) döndürür. fps okunamazsa 30 varsayılır."""
+    cap = open_video(path)
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    cap.release()
+    # Bazı dosyalarda fps 0 ya da NaN/çok büyük döner; makul aralık dışındaysa 30 kabul edilir.
+    if not fps or math.isnan(fps) or not 1.0 <= fps <= 240.0:
+        fps = 30.0
+    return float(fps), max(total, 0)
+
+
+def imwrite(path: str | Path, img: np.ndarray) -> None:
+    """Resmi diske yazar. cv2.imwrite Windows'ta Türkçe karakterli yola sessizce yazamıyor;
+    bu yüzden resim bellekte kodlanıp Python ile yazılır."""
+    ok, buf = cv2.imencode(Path(path).suffix or ".png", img)
+    if not ok:
+        raise ValueError(f"Resim kodlanamadı: {path}")
+    Path(path).write_bytes(buf.tobytes())
+
+
 def iter_video(path: str | Path) -> Iterator[tuple[int, float, np.ndarray]]:
     """Videodan (kare_no, zaman_s, kare) üretir. Zaman = kare_no / fps.
 
@@ -49,10 +105,8 @@ def iter_video(path: str | Path) -> Iterator[tuple[int, float, np.ndarray]]:
     düzensiz döner; etiketler de kare numarasına göre olduğu için kare tabanlı
     zaman en tutarlı seçimdir.
     """
-    cap = cv2.VideoCapture(str(path))
-    if not cap.isOpened():
-        raise FileNotFoundError(f"Video açılamadı: {path}")
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    fps, _ = video_info(path)
+    cap = open_video(path)
     idx = 0
     try:
         while True:
@@ -66,10 +120,8 @@ def iter_video(path: str | Path) -> Iterator[tuple[int, float, np.ndarray]]:
 
 
 def video_fps(path: str | Path) -> float:
-    cap = cv2.VideoCapture(str(path))
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    cap.release()
-    return fps
+    """Videonun fps değeri (okunamazsa 30)."""
+    return video_info(path)[0]
 
 
 class FrameProcessor:

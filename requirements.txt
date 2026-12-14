@@ -1,13 +1,19 @@
-# Görüntü işleme ve yüz landmark çıkarımı
-opencv-contrib-python>=4.8   # MediaPipe zaten bu paketi ister; ikinci bir cv2 paketi çakışır
-mediapipe>=0.10.14   # FaceLandmarker (Tasks API) için
+# Çalışma bağımlılıkları. Alt sınır: gereken en eski özellik; üst sınır: test edilen
+# ana sürüm (bir sonraki ana sürüm API'yi değiştirebilir). Test edilen sürümler
+# (Python 3.13, Linux): mediapipe 1.4.0, opencv-contrib-python 5.1.0, numpy 2.5,
+# pandas 3.1, matplotlib 3.11, streamlit 1.68, streamlit-webrtc 0.79.1, av 19.1,
+# altair 6.4, pillow 13.0.
+#
+# Görüntü işleme ve yüz noktası çıkarımı
+opencv-contrib-python>=4.8,<6   # MediaPipe zaten bu paketi ister; ikinci bir cv2 paketi çakışır
+mediapipe>=0.10.14,<2           # FaceLandmarker (Tasks API)
 # Sayısal hesap, tablo, grafik
-numpy>=1.24
-pandas>=2.0
-matplotlib>=3.7
-# Testler
-pytest>=7.4
-# Arayüz (2. adım)
-streamlit>=1.49            # width="stretch" parametresi için
-streamlit-webrtc>=0.47   # tarayıcı kamerası (WebRTC)
-av>=12                   # WebRTC kareleri + tarayıcıda oynayan H.264 video yazımı
+numpy>=1.24,<3
+pandas>=2.0,<4
+matplotlib>=3.7,<4
+altair>=5,<7                    # arayüz grafikleri
+pillow>=10,<14                  # Türkçe karakterli kare üstü yazılar
+# Arayüz
+streamlit>=1.49,<2              # width="stretch" ve tema renkleri için
+streamlit-webrtc>=0.47,<0.80    # tarayıcı kamerası (WebRTC); 0.x sürümlerinde API değişebiliyor
+av>=12,<20                      # WebRTC kareleri + tarayıcıda oynayan H.264 video yazımı

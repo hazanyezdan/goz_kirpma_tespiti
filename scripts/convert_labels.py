@@ -27,11 +27,11 @@ import argparse
 from collections import OrderedDict
 from pathlib import Path
 
-import cv2
 import pandas as pd
 
 import _bootstrap  # noqa: F401
 from blink.config import DATA_DIR, ROOT_DIR
+from blink.video import video_info
 
 # Video klasörü -> kişi. Veri seti "4 kişi, 8 video" olarak tanımlanır ama hangi videonun
 # kime ait olduğu dosyalarda yazmaz. Eşleme karelere bakılarak yapıldı: her çiftte aynı kişi,
@@ -52,7 +52,7 @@ def parse_tag_file(path: Path) -> tuple[pd.DataFrame, int, int]:
     in_data = False
     frames: list[int] = []
     blinks: "OrderedDict[int, dict]" = OrderedDict()
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.strip()
         if line == "#start":
             in_data = True
@@ -96,10 +96,7 @@ def convert(dataset_dir: Path, out_dir: Path) -> pd.DataFrame:
         label_path = out_dir / f"{video_id}.csv"
         df.to_csv(label_path, index=False)
 
-        cap = cv2.VideoCapture(str(video))
-        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-        n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        cap.release()
+        fps, n_frames = video_info(video)
         rows.append({
             "video_id": video_id,
             "subject": SUBJECTS.get(int(tag.parent.name), f"?{tag.parent.name}"),

@@ -19,7 +19,7 @@ from .baseline_haar import HAAR_THRESHOLD
 from .config import DetectorConfig, LandmarkerConfig
 from .detector import Blink, BlinkDetector, EyeState
 from .expression import ExpressionFilter, expression_scores
-from .video import FrameInfo, FrameProcessor, H264Writer, draw_overlay, iter_video, video_fps
+from .video import FrameInfo, FrameProcessor, H264Writer, draw_overlay, iter_video, video_info
 
 METHODS = ("EAR", "Haar")
 
@@ -182,11 +182,7 @@ def analyze_video(video: str | Path, cfg: DetectorConfig | None = None, method: 
         out_video: Verilirse işaretli çıktı video (H.264 mp4) yazılır.
         progress: progress(işlenen_kare, toplam_kare) çağrılır (ilerleme çubuğu için).
     """
-    fps = video_fps(video)
-    import cv2
-    cap = cv2.VideoCapture(str(video))
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    cap.release()
+    fps, total = video_info(video)
 
     pipe = BlinkPipeline(cfg, method)
     writer = H264Writer(out_video, fps) if out_video else None

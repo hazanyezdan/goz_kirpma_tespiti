@@ -6,6 +6,7 @@
 set -e
 cd "$(dirname "$0")"
 PORT="${PORT:-8501}"
+export PYTHONUTF8=1
 
 # Python seçimi: 3.12 öncelikli. Intel Mac'te MediaPipe yalnızca Python 3.10–3.12 ile kurulabiliyor.
 PY=""

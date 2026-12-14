@@ -6,12 +6,24 @@ nokta döndürür (468 yüz + 10 iris). Biz yalnızca 12 göz noktasını kullan
 
 from __future__ import annotations
 
+import functools
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 from .config import LandmarkerConfig
+
+
+@functools.lru_cache(maxsize=4)
+def load_model_bytes(model_path: str) -> bytes:
+    """Model dosyasını bir kez okuyup bellekte tutar (her yeni dedektör aynı baytları kullanır).
+
+    NEDEN bayt olarak veriyoruz (model_asset_buffer): MediaPipe'a dosya yolu verilince
+    Windows'ta Türkçe karakter içeren yollarda ("Masaüstü", "Ömer") model açılamayabiliyor.
+    Dosyayı Python ile okuyup içeriğini vermek bu sorunu tamamen ortadan kaldırır.
+    """
+    return Path(model_path).read_bytes()
 
 
 class FaceLandmarkDetector:
@@ -37,7 +49,7 @@ class FaceLandmarkDetector:
                 f"Model bulunamadı: {model_path}. Önce `python scripts/download_model.py` çalıştırın."
             )
         options = vision.FaceLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(model_path)),
+            base_options=BaseOptions(model_asset_buffer=load_model_bytes(str(model_path.resolve()))),
             running_mode=vision.RunningMode.VIDEO,
             num_faces=cfg.num_faces,
             min_face_detection_confidence=cfg.min_detection_confidence,

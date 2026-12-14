@@ -541,7 +541,7 @@ def main() -> None:
     face = pd.DataFrame([{"video_id": k, "mediapipe_face_%": 100 * s.face_found.mean(),
                           "haar_face_%": 100 * s.haar_score.notna().mean()} for k, s in signals.items()])
     report += ["\n## Yüz bulunma oranı (%)\n", to_markdown(face.round(2))]
-    (RESULTS_DIR / "results.md").write_text("\n".join(report) + "\n")
+    (RESULTS_DIR / "results.md").write_text("\n".join(report) + "\n", encoding="utf-8")
 
     print("\n=== En iyi ayarlar (policy=all) ===")
     for _, r in agg[agg.policy == "all"].sort_values("F1", ascending=False).groupby(["method", "mode"]).head(1).iterrows():

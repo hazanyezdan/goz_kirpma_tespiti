@@ -16,3 +16,8 @@ results/**/*.mp4
 results/**/*.avi
 
 .DS_Store
+
+# Test kapsama çıktıları
+.coverage
+htmlcov/
+.ruff_cache/

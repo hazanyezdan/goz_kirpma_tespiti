@@ -15,6 +15,7 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -23,7 +24,7 @@ import pandas as pd
 import _bootstrap  # noqa: F401
 from blink.config import DATA_DIR, LEFT_EYE_IDX, RESULTS_DIR, RIGHT_EYE_IDX, ROOT_DIR
 from blink.landmarks import FaceLandmarkDetector
-from blink.video import iter_video
+from blink.video import imwrite, iter_video
 
 
 def read_corners(tag_path) -> dict[int, list[int]]:
@@ -32,7 +33,7 @@ def read_corners(tag_path) -> dict[int, list[int]]:
     Etiketteki "LE" görüntünün solundaki gözdür (= kişinin SAĞ gözü).
     """
     out = {}
-    for line in open(tag_path):
+    for line in Path(tag_path).read_text(encoding="utf-8", errors="replace").splitlines():
         if line[:1].isdigit():
             p = line.strip().split(":")
             out[int(p[0])] = list(map(int, p[11:19]))
@@ -103,7 +104,7 @@ def main(step: int) -> None:
                           3: (10, 5), 4: (5, 24), 5: (-60, 24)}[k]
                 cv2.putText(crop, f"p{k + 1}({i})", (x + dx, y + dy), cv2.FONT_HERSHEY_SIMPLEX,
                             0.42, col, 1, cv2.LINE_AA)
-        cv2.imwrite(str(out_dir / "eye_indices.png"), crop)
+        imwrite(out_dir / "eye_indices.png", crop)
     print(f"Kaydedildi: {out_dir}")
 
 

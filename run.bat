@@ -6,6 +6,8 @@ rem Sonraki calistirmalarda dogrudan uygulamayi acar: http://localhost:8501
 setlocal
 cd /d "%~dp0"
 set "PORT=8501"
+rem Python dosya okuma/yazmada ve konsolda UTF-8 kullansin (Turkce karakterler bozulmasin).
+set "PYTHONUTF8=1"
 
 rem Python secimi: once "py" baslaticisi ile 3.12, 3.11, 3.10, 3.13; yoksa "python".
 set "PY="
@@ -31,11 +33,17 @@ if not exist ".venv\Scripts\python.exe" (
 )
 set "VPY=.venv\Scripts\python.exe"
 
-if not exist ".venv\kurulum_tamam.txt" (
+rem Paketler: ilk seferde ve requirements.txt degisince kurulur
+rem (kurulan surumun kopyasi .venv\requirements.kurulu dosyasinda tutulur).
+set "KUR=1"
+if exist ".venv\requirements.kurulu" (
+  fc /b requirements.txt ".venv\requirements.kurulu" >nul 2>&1 && set "KUR="
+)
+if defined KUR (
   echo ^>^> Paketler kuruluyor - ilk seferde birkac dakika surer
   "%VPY%" -m pip install --upgrade pip
   "%VPY%" -m pip install -r requirements.txt || goto :hata
-  echo tamam> ".venv\kurulum_tamam.txt"
+  copy /y requirements.txt ".venv\requirements.kurulu" >nul
 )
 
 if not exist "models\face_landmarker.task" (

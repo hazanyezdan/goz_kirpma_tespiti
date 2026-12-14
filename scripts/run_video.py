@@ -50,7 +50,7 @@ def process_video(video: Path, out_dir: Path, cfg: DetectorConfig, method: str =
         f"Uzun kapanma (>= {cfg.long_closure_s} s): {s['uzun_kapanma']}",
     ]
     text = "\n".join(x for x in lines if x)
-    (out_dir / "summary.txt").write_text(text + "\n")
+    (out_dir / "summary.txt").write_text(text + "\n", encoding="utf-8")
     print(text)
     print(f"Çıktılar: {out_dir}")
 
