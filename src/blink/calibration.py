@@ -30,13 +30,17 @@ def robust_open_eye_ear(samples: np.ndarray | list[float], trim_percent: float =
 
 
 class Calibrator:
-    """İlk `seconds` saniyedeki geçerli EAR örneklerini toplar.
+    """Yüzün ilk görüldüğü andan itibaren `seconds` saniyelik geçerli EAR örneklerini toplar.
 
     Zaman, kare sayısı yerine saniye ile ölçülür; böylece 15 fps webcam ile
     30 fps video aynı süreyi kullanır.
+
+    NEDEN süre yüzün ilk görüldüğü andan başlar: kişi kamerayı açıp birkaç saniye
+    kadrajda olmazsa, süre kamera açılınca başlasaydı yüz göründüğü anda yalnızca
+    `min_samples` kareyle (~0.3 s) kalibrasyon biterdi; bu kadar kısa ölçüm güvenilmez.
     """
 
-    def __init__(self, seconds: float = 3.0, ratio: float = 0.75, trim_percent: float = 20.0,
+    def __init__(self, seconds: float = 3.0, ratio: float = 0.70, trim_percent: float = 20.0,
                  min_samples: int = 10) -> None:
         self.seconds = seconds
         self.ratio = ratio
@@ -54,11 +58,13 @@ class Calibrator:
         """Yeni örnek ekler. Kalibrasyon bu çağrıda bittiyse True döndürür."""
         if self.done:
             return False
-        if self._t0 is None:
-            self._t0 = t
         self._last_t = t
         if ear is not None and not math.isnan(ear):
+            if self._t0 is None:
+                self._t0 = t  # süre ilk geçerli örnekle (yüz görülünce) başlar
             self._samples.append(ear)
+        if self._t0 is None:
+            return False
         # Süre dolduğunda yeterli örnek yoksa beklemeye devam edilir (yüz kaybı).
         if t - self._t0 >= self.seconds and len(self._samples) >= self.min_samples:
             self.open_ear = robust_open_eye_ear(self._samples, self.trim_percent)
@@ -66,6 +72,11 @@ class Calibrator:
             self.done = True
             return True
         return False
+
+    @property
+    def n_samples(self) -> int:
+        """Şu ana kadar toplanan geçerli örnek sayısı."""
+        return len(self._samples)
 
     @property
     def progress(self) -> float:

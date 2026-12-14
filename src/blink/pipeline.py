@@ -45,7 +45,13 @@ class BlinkPipeline:
 
     def __init__(self, cfg: DetectorConfig | None = None, method: str = "EAR",
                  lm_cfg: LandmarkerConfig | None = None, history_s: float = 10.0,
-                 expression_filter: bool = False) -> None:
+                 expression_filter: bool = False, processor: FrameProcessor | None = None) -> None:
+        """
+        Args:
+            processor: Hazır bir FrameProcessor (MediaPipe modeli yüklü). Verilirse yeniden
+                kullanılır ve `close()` onu kapatmaz; canlı kamerada ayar değişince modelin
+                yeniden kurulmaması için. Verilmezse yenisi kurulur.
+        """
         self.method = method
         self.base_cfg = cfg or DetectorConfig()
         # İfade filtresi (gülümseme / aşağı bakma) yalnızca EAR yönteminde anlamlı:
@@ -56,10 +62,10 @@ class BlinkPipeline:
         if self.expr is not None:
             lm_cfg = replace(lm_cfg or LandmarkerConfig(), output_blendshapes=True)
         self.suppressed: list[tuple[float, str]] = []  # (zaman, neden) — sayılmayan alarmlar
-        self.expression_now: tuple[float, float] = (0.0, 0.0)  # (gülümseme, aşağı bakış)
         # MediaPipe her iki yöntemde de çalışır: Haar modunda da göz noktaları
         # ekranda görünsün diye. Haar yalnızca seçilince çalıştırılır (yavaş).
-        self.proc = FrameProcessor(lm_cfg, with_haar=(method == "Haar"))
+        self._owns_proc = processor is None
+        self.proc = processor or FrameProcessor(lm_cfg, with_haar=(method == "Haar"))
         self.det = BlinkDetector(detector_config_for(method, self.base_cfg))
         self.history_s = history_s
         self.history: deque[tuple[float, float, float]] = deque()  # (t, sinyal, eşik)
@@ -105,7 +111,6 @@ class BlinkPipeline:
         """
         assert self.expr is not None
         smile, down = expression_scores(info.blendshapes)
-        self.expression_now = (smile, down)
         in_episode = self.det.state != EyeState.OPEN or bool(blinks)
         norm = None
         if in_episode:
@@ -135,8 +140,41 @@ class BlinkPipeline:
         return draw_overlay(frame, info, self.det, show_haar=(self.method == "Haar"),
                             signal=self.signal_of(info), signal_name=self.signal_name)
 
+    def retune(self, cfg: DetectorConfig, expression_filter: bool,
+               processor: FrameProcessor | None = None) -> bool:
+        """Ayarları çalışırken değiştirir: sayaç korunur, model yeniden yüklenmez.
+
+        Yöntem (EAR/Haar) bu yolla değiştirilemez; o durumda yeni BlinkPipeline kurulur.
+
+        Returns:
+            Yeniden kalibrasyon başladıysa True (eşik modu "kalibrasyon"a geçtiyse).
+        """
+        self.base_cfg = cfg
+        recalibrate = self.det.retune(detector_config_for(self.method, cfg))
+        want_expr = expression_filter and self.method == "EAR"
+        if want_expr and self.expr is None:
+            self.expr = ExpressionFilter(held_s=cfg.long_closure_s)
+        elif not want_expr:
+            self.expr = None
+        if self.expr is not None:
+            self.expr.held_s = cfg.long_closure_s
+        if processor is None and want_expr and not self.proc.lm_cfg.output_blendshapes:
+            # Filtre ifade skorlarına ihtiyaç duyar: skor üreten bir model kurulur.
+            processor = FrameProcessor(replace(self.proc.lm_cfg, output_blendshapes=True),
+                                       with_haar=self.proc.haar is not None)
+            if self._owns_proc:
+                self.proc.close()
+            self.proc, self._owns_proc = processor, True
+        elif processor is not None and processor is not self.proc:
+            if self._owns_proc:
+                self.proc.close()
+            self.proc, self._owns_proc = processor, False
+        return recalibrate
+
     def close(self) -> None:
-        self.proc.close()
+        """Kendi kurduğu modeli kapatır (dışarıdan verilen işlemciyi kapatmaz)."""
+        if self._owns_proc:
+            self.proc.close()
 
 
 @dataclass

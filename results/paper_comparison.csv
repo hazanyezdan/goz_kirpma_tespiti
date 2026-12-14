@@ -2,4 +2,4 @@ kaynak,landmark,precision,recall,F1,F1_bizim_protokol,not
 "Soukupová (2016), EAR eşikleme",Intraface,0.779,0.779,0.779,,"eşik 0.08, test verisinde en iyi F1 noktası"
 "Soukupová (2016), EAR SVM",Intraface,0.943,0.962,0.952,,"13 karelik (±6) EAR penceresi, ZJU+Silesian ile eğitim (çapraz veri seti)"
 "Bizim, EAR sabit eşik (N=1)",MediaPipe,0.893,0.919,0.906,0.918,"eşik 0.16; makaledeki eşiklemenin karşılığı, test verisinde en iyi eşik"
-"Bizim, EAR kalibre (varsayılan)",MediaPipe,0.863,0.926,0.894,0.905,"oran 0.70, N=2; ayar bu protokole göre seçilmedi"
+"Bizim, EAR kalibre (varsayılan)",MediaPipe,0.858,0.931,0.893,0.905,"oran 0.70, N=2; ayar bu protokole göre seçilmedi"

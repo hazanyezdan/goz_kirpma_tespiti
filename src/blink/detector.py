@@ -25,6 +25,9 @@ from enum import Enum
 from .calibration import Calibrator
 from .config import DetectorConfig
 
+# Kalibrasyon tamponunda en fazla bu kadar saniyelik kare tutulur (bellek sınırı).
+MAX_CALIB_BUFFER_S = 60.0
+
 
 class EyeState(str, Enum):
     """Göz durumu."""
@@ -183,6 +186,7 @@ class BlinkDetector:
         self._recent_ends: deque[float] = deque()
         self._t_first: float | None = None
         self._t_last: float = 0.0
+        self._carry: BlinkStateMachine | None = None
 
         if self.cfg.threshold_mode == "fixed":
             self._make_sm(self.cfg.fixed_threshold)
@@ -192,9 +196,13 @@ class BlinkDetector:
         else:
             raise ValueError(f"Bilinmeyen eşik modu: {self.cfg.threshold_mode}")
 
-    def _make_sm(self, threshold: float) -> None:
+    def _make_sm(self, threshold: float, keep: BlinkStateMachine | None = None) -> None:
+        """Durum makinesini kurar. `keep` verilirse onun sayaçları yeni makineye taşınır."""
         self.sm = BlinkStateMachine(threshold, self.cfg.consec_frames,
                                     self.cfg.long_closure_s, self.cfg.max_missing_s)
+        if keep is not None:
+            self.sm.blink_count, self.sm.short_rejected = keep.blink_count, keep.short_rejected
+            self.sm.last_blink_frames, self.sm.last_short = keep.last_blink_frames, keep.last_short
 
     # -- durum bilgileri (arayüz/çizim için) -------------------------------
     @property
@@ -244,7 +252,14 @@ class BlinkDetector:
 
         if self.sm is None:
             assert self.calibrator is not None
-            self._buffer.append((ear, frame_idx, t))
+            # Tampon yalnızca yüz bir kez görüldükten sonra doldurulur: öncesindeki "yüz yok"
+            # karelerinin yeniden işlenmesi hiçbir şey değiştirmez, saklamak yalnızca bellek
+            # harcar (kamera boş odaya bakarken tampon sınırsız büyürdü).
+            if _is_valid(ear) or self.calibrator.n_samples:
+                self._buffer.append((ear, frame_idx, t))
+                # Üst sınır: yüz çok seyrek görünüp kalibrasyon uzarsa en eski kareler atılır.
+                while self._buffer and self._buffer[0][2] < t - MAX_CALIB_BUFFER_S:
+                    self._buffer.pop(0)
             if not self.calibrator.update(ear, t):
                 return []
             return self._finish_calibration()
@@ -266,7 +281,8 @@ class BlinkDetector:
 
     def _finish_calibration(self) -> list[Blink]:
         assert self.calibrator is not None
-        self._make_sm(self.calibrator.threshold)
+        self._make_sm(self.calibrator.threshold, keep=self._carry)
+        self._carry = None
         out: list[Blink] = []
         for ear, idx, t in self._buffer:  # tamponu yeni eşikle yeniden işle
             out += self._step(ear, idx, t)
@@ -303,15 +319,53 @@ class BlinkDetector:
     def restart_calibration(self) -> None:
         """Kalibrasyonu baştan başlatır (sabit eşik modunda etkisizdir).
 
-        Kişi değiştiğinde veya kamera açısı değiştiğinde kullanılır. Sayaç korunur;
-        yeni eşik bulunana kadar kırpma sayılmaz (tampon sonra yeniden işlenir).
+        Sayaç korunur; yeni eşik bulunana kadar kırpma sayılmaz (tampon sonra
+        yeniden işlenir).
         """
         if self.cfg.threshold_mode != "calibrated":
             return
         self.calibrator = Calibrator(self.cfg.calib_seconds, self.cfg.threshold_ratio,
                                      self.cfg.calib_trim_percent)
-        self.sm = None
+        self._carry, self.sm = self.sm, None  # "N'den kısa" vb. sayaçlar yeni makineye taşınır
         self._buffer.clear()
+
+    def retune(self, cfg: DetectorConfig) -> bool:
+        """Ayarları çalışırken değiştirir; sayaç ve (mümkünse) kalibrasyon korunur.
+
+        NEDEN: Canlı kamerada eşik ya da N değişince her şeyi sıfırlamak gereksizdir.
+        Açık göz EAR'ı zaten ölçülmüşse yeni oranla eşik hemen yeniden hesaplanır.
+        Yalnızca eşik modu "kalibrasyon"a geçerse yeniden ölçüm gerekir.
+
+        Returns:
+            Yeniden kalibrasyon başladıysa True.
+        """
+        old, self.cfg = self.cfg, cfg
+        recalibrate = False
+        if cfg.threshold_mode != old.threshold_mode:
+            if cfg.threshold_mode == "fixed":
+                self.calibrator = None
+                self._buffer.clear()
+                self._make_sm(cfg.fixed_threshold, keep=self.sm)
+            elif cfg.threshold_mode == "calibrated":
+                self.restart_calibration()
+                recalibrate = True
+            else:
+                raise ValueError(f"Bilinmeyen eşik modu: {cfg.threshold_mode}")
+        elif cfg.threshold_mode == "calibrated" and self.calibrator is not None:
+            self.calibrator.ratio = cfg.threshold_ratio
+            if self.calibrator.done:
+                self.calibrator.threshold = cfg.threshold_ratio * self.calibrator.open_ear
+            else:
+                self.calibrator.seconds = cfg.calib_seconds
+        if self.sm is not None:
+            if cfg.threshold_mode == "fixed":
+                self.sm.threshold = cfg.fixed_threshold
+            elif self.calibrator is not None and self.calibrator.done:
+                self.sm.threshold = self.calibrator.threshold
+            self.sm.consec_frames = cfg.consec_frames
+            self.sm.long_closure_s = cfg.long_closure_s
+            self.sm.max_missing_s = cfg.max_missing_s
+        return recalibrate
 
     def finalize(self) -> list[Blink]:
         """Akış bitince çağrılır: kısa videoda kalibrasyonu eldeki veriyle tamamlar.

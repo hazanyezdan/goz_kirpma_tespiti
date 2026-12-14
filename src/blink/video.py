@@ -128,7 +128,8 @@ class FrameProcessor:
     """Tek bir kare için landmark + EAR (+ isteğe bağlı Haar) hesaplar."""
 
     def __init__(self, lm_cfg: LandmarkerConfig | None = None, with_haar: bool = False) -> None:
-        self.landmarker = FaceLandmarkDetector(lm_cfg)
+        self.lm_cfg = lm_cfg or LandmarkerConfig()
+        self.landmarker = FaceLandmarkDetector(self.lm_cfg)
         self.haar = HaarEyeDetector() if with_haar else None
 
     def process(self, frame: np.ndarray, frame_idx: int, t: float) -> FrameInfo:

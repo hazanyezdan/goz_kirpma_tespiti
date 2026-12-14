@@ -123,7 +123,7 @@ def blink_features(df: pd.DataFrame, cfg: DetectorConfig) -> tuple[list[tuple[in
     pipe = BlinkPipeline.__new__(BlinkPipeline)
     pipe.method, pipe.base_cfg = "EAR", cfg
     rec = _RecordingFilter(held_s=cfg.long_closure_s)
-    pipe.expr, pipe.suppressed, pipe.expression_now = rec, [], (0.0, 0.0)
+    pipe.expr, pipe.suppressed, pipe._owns_proc = rec, [], True
     pipe.proc = _ReplayProcessor(df)
     pipe.det = BlinkDetector(cfg)
     pipe.history_s, pipe.history, pipe.last_info = 10.0, deque(), None
