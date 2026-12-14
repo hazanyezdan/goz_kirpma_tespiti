@@ -7,6 +7,20 @@ dakikadaki kırpma hızını, kırpma sürelerini ölçer ve uzun kapanmalar (>0
 Yöntem, etiketli açık bir veri setinde (Eyeblink8) ölçülmüş ve klasik bir Haar Cascade
 yöntemiyle karşılaştırılmıştır.
 
+## Hızlı başlangıç (Windows)
+
+1. **Python 3.12** kurun: https://www.python.org/downloads/ → kurulumda **"Add python.exe to PATH"**
+   kutusunu işaretleyin.
+2. GitHub'da *Code → Download ZIP* ile projeyi indirip zip'i açın (ya da `git clone`).
+3. Klasördeki **`run.bat`** dosyasına çift tıklayın. İlk açılışta sanal ortam kurulur, paketler ve
+   MediaPipe modeli indirilir (birkaç dakika, internet gerekir). Sonraki açılışlar birkaç saniye sürer.
+4. Tarayıcıda **http://localhost:8501** açılır. **📷 Canlı Kamera** → **▶ Kamerayı başlat** →
+   tarayıcının kamera iznine **İzin ver**. İlk 3 saniye kameraya normal bakın (kalibrasyon).
+5. Kapatmak için siyah komut penceresini kapatın.
+
+Kamera açılmazsa uygulamadaki **📷 Kamera açılmıyor mu?** bölümüne bakın. macOS / Linux ve
+adım adım kurulum: Bölüm 2.
+
 ---
 
 ## 1. Yöntem
@@ -77,7 +91,9 @@ Açık göz EAR'ı kişiden kişiye 0.20–0.40 arasında değişir; sabit eşik
 (varsayılan oran 0.70, kişi bazında ölçümle seçildi; bkz. Bölüm 4.4) alınır. Kalibrasyon sırasında kişi kırpabileceği için en düşük %20'lik
 EAR değerleri atılıp kalanların ortalaması kullanılır (kırpılmış ortalama). Kalibrasyon süresince
 EAR değerleri tamponlanır, eşik bulununca tampon yeniden işlenir; böylece ilk 3 saniyedeki
-kırpmalar da kaybolmaz. Sabit eşik modu da seçilebilir (`--threshold-mode fixed`).
+kırpmalar da kaybolmaz. Kalibrasyon süresi **yüzün ilk görüldüğü anda** başlar: kişi kadraja
+geç girerse eşik yine tam 3 saniyelik veriyle hesaplanır. Sabit eşik modu da seçilebilir
+(`--threshold-mode fixed`).
 
 ### 1.5 Baseline: Haar Cascade
 
@@ -186,7 +202,8 @@ streamlit run app.py
 - Değerlendirmeyi yeniden üretmek için (veri seti gerekir):
   `python scripts/evaluate.py --workers 4` ve `python scripts/analyze_errors.py`.
   İlk çalıştırma landmark'ları çıkarır (~10–15 dk), sonrakiler önbellekten saniyeler sürer.
-- Testler: `pytest -q`.
+- Geliştirme araçları (test, kapsama, lint): `pip install -r requirements-dev.txt`, sonra
+  `pytest -q`, `pytest --cov=src/blink`, `ruff check .` ve `ruff format .`.
 
 > **Linux notu:** MediaPipe `libEGL.so.1` ister. Masaüstü sistemlerde zaten vardır; minimal bir
 > Linux'ta `sudo apt-get install libegl1 libgles2` gerekir. Windows ve macOS'ta gerekmez.
@@ -219,7 +236,16 @@ tutulmak için yalnızca bu iki sekmeyi içerir.
   sayaç sıfırlanır), *Sayacı sıfırla*.
 
 Ayarlar hem canlı kamerada hem video analizinde geçerlidir. Canlı kamerada kırpma sayısı tek bir
-yerde, sağ paneldedir.
+yerde, sağ paneldedir. Canlı kamera açıkken bir ayar değişince **sayaç korunur** ve yeni ayar hemen
+uygulanır. Yalnızca **yöntem** (EAR / Haar) değişince sayaç sıfırlanır. Eşik modu *Kalibrasyon*'a
+alınırsa kalibrasyon yeniden yapılır, sayaç yine korunur. Hangisinin olduğu sağ altta kısa bir
+bildirimle söylenir.
+
+Canlı kamerada yüz bulunamazsa görüntü üstünde ve panelde **"Yüzünüzü kameraya getirin"**, görüntü
+çok karanlıksa **"Ortam çok karanlık"** yazar. Kameradan 3 saniye kare gelmezse (kablo çıktı, başka
+uygulama kamerayı aldı) panelde **"Kameradan görüntü gelmiyor"** uyarısı çıkar. MediaPipe modeli
+oturum başına bir kez yüklenir; sıfırlama, yeniden kalibrasyon ve ayar değişimi modeli yeniden
+yüklemez.
 
 **Görünüm.** Açık, pastel pembe bir tema kullanılır (`.streamlit/config.toml` + `app.py`'deki
 `THEME_CSS`). Yazı rengi koyu mürdüm; zemine kontrastı ~12:1, açıklama yazılarında ~7:1, yani
@@ -252,24 +278,24 @@ kombinasyonu 3 kişide denenip en yüksek F1'i veren seçildi, dışarıda kalan
 
 | Değerlendirme | Filtre | TP | FP | FN | Precision | Recall | **F1** |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Tüm veri | kapalı | 383 | 55 | 25 | 0.874 | 0.939 | **0.905** |
-| Tüm veri | açık, varsayılan eşikler (bu veride seçildi) | 378 | 19 | 30 | 0.952 | 0.926 | **0.939** |
-| Tüm veri | açık, bu veride en iyi eşikler (iyimser üst sınır) | 382 | 21 | 26 | 0.948 | 0.936 | **0.942** |
-| LOSO (4 kat) | kapalı | 383 | 55 | 25 | 0.874 | 0.939 | **0.905** |
-| LOSO (4 kat) | açık, eşikler 3 kişide seçildi | 368 | 27 | 40 | 0.932 | 0.902 | **0.917** |
+| Tüm veri | kapalı | 385 | 58 | 23 | 0.869 | 0.944 | **0.905** |
+| Tüm veri | açık, varsayılan eşikler (bu veride seçildi) | 380 | 18 | 28 | 0.955 | 0.931 | **0.943** |
+| Tüm veri | açık, bu veride en iyi eşikler (iyimser üst sınır) | 384 | 20 | 24 | 0.950 | 0.941 | **0.946** |
+| LOSO (4 kat) | kapalı | 385 | 58 | 23 | 0.869 | 0.944 | **0.905** |
+| LOSO (4 kat) | açık, eşikler 3 kişide seçildi | 371 | 20 | 37 | 0.949 | 0.909 | **0.929** |
 
 | Test kişisi | F1 filtre kapalı | F1 filtre açık (LOSO) | FP kapalı → açık | FN kapalı → açık |
 |---|---:|---:|---:|---:|
-| K1 | 0.886 | 0.934 | 26 → 11 | 5 → 6 |
-| K2 | 0.878 | **0.802** | 5 → 1 | 17 → **31** |
+| K1 | 0.881 | 0.942 | 29 → 10 | 4 → 5 |
+| K2 | 0.884 | **0.817** | 5 → 1 | 16 → **29** |
 | K3 | 0.946 | 0.966 | 7 → 4 | 1 → 1 |
-| K4 | 0.922 | 0.946 | 17 → 11 | 2 → 2 |
+| K4 | 0.922 | 0.970 | 17 → 5 | 2 → 2 |
 
-**Sonuç:** LOSO'da iyileşme var ama küçük: F1 **0.905 → 0.917** (tüm veride görünen 0.939'un
-yarısından az). Yanlış alarm 55 → 27'ye iniyor, ama kaçırılan kırpma 25 → 40'a çıkıyor (recall
-0.939 → 0.902). İyileşme kişiye göre değişiyor: 4 kişiden 3'ünde F1 artıyor, **K2'de düşüyor**
-(0.878 → 0.802). Bu kişide yanlış alarm zaten azdı; başka kişilerde seçilen eşikler onun 14
-gerçek kırpmasını daha "ifade" sanıp siliyor. Katlarda seçilen eşikler de birbirinden farklı;
+**Sonuç:** LOSO'da F1 **0.905 → 0.929** (+0.024; tüm veride görünen +0.038'den küçük). Yanlış
+alarm 58 → 20'ye iniyor, ama kaçırılan kırpma 23 → 37'ye çıkıyor (recall 0.944 → 0.909).
+İyileşme kişiye göre değişiyor: 4 kişiden 3'ünde F1 artıyor, **K2'de düşüyor** (0.884 → 0.817).
+Bu kişide yanlış alarm zaten azdı; başka kişilerde seçilen eşikler onun 13 gerçek kırpmasını daha
+"ifade" sanıp siliyor. Katlarda seçilen eşikler de birbirinden farklı;
 yani eşikler kişiden kişiye iyi taşınmıyor. Bu yüzden filtre **varsayılan olarak kapalı**
 kalıyor. Bölüm 4'teki bütün sonuçlar filtre kapalıyken ölçüldü.
 
@@ -281,7 +307,9 @@ kalıyor. Bölüm 4'teki bütün sonuçlar filtre kapalıyken ölçüldü.
   Google STUN; `BLINK_STUN=""` ile kapatılır, `BLINK_STUN="stun:..."` ile değiştirilir).
 - WebRTC bağlanamazsa kenar çubuğundan **Bilgisayar kamerası (yedek)** seçilebilir. Bu yedek yol,
   uygulamanın çalıştığı bilgisayarın kamerasını OpenCV döngüsü + `st.image` ile gösterir.
-- Kamera yoksa, izin verilmezse ya da yüz bulunamazsa uygulama çökmez; açıklayıcı mesaj gösterir.
+- Kamera yoksa, izin verilmezse, yüz bulunamazsa, video bozuksa ya da etiket CSV'si hatalıysa
+  uygulama çökmez; Türkçe açıklayıcı mesaj gösterir. Etiket CSV'sinde virgül ya da noktalı virgül
+  (Türkçe Excel) kabul edilir; hatalı satır numarasıyla bildirilir (`src/blink/labels.py`).
 
 #### Ekran görüntüleri
 
@@ -294,7 +322,8 @@ için uyarı tetikleniyor. Bu, Bölüm 5'teki "yüz ifadesi" kısıtının canl�
 
 ![Yorgunluk uyarısı](docs/screenshots/1b_yorgunluk_uyarisi.png)
 
-**Video Analizi** (Eyeblink8 eb8_09, etiketlerle karşılaştırma: F1 0.976):
+**Video Analizi** (Eyeblink8 eb8_09, varsayılan ayar, etiketlerle karşılaştırma: TP 40, FP 1, FN 1,
+F1 0.976; `scripts/run_video.py` ile aynı sonuç):
 
 ![Video analizi](docs/screenshots/2_video_analizi.png)
 
@@ -324,8 +353,10 @@ python scripts/verify_eye_indices.py
 # Yöntem şeması görseli -> assets/eye_schema.png
 python scripts/make_method_figures.py
 
-# Testler
+# Testler, kapsama ve lint (önce: pip install -r requirements-dev.txt)
 pytest -q
+pytest --cov=src/blink --cov-report=term-missing
+ruff check . && ruff format --check .
 ```
 
 Tüm parametreler `src/blink/config.py` içindedir ve komut satırından değiştirilebilir
@@ -338,7 +369,9 @@ Tam liste: `python scripts/run_video.py -h`.
 - `blinks.csv`: `blink_id, start_frame, end_frame, start_time, end_time, duration, long_closure`
 - `frame_ear.csv`: `frame, time, face_found, ear_left, ear_right, ear, signal, state, threshold`
   (`signal`: seçilen yöntemin sinyali; EAR ya da Haar skoru)
-- Etiket CSV'si (`data/labels/<video>.csv`): `blink_id, start_frame, end_frame, full_closure`
+- Etiket CSV'si (`data/labels/<video>.csv`): `blink_id, start_frame, end_frame, full_closure`.
+  Arayüze yüklenen etiket dosyasında `start_frame` ve `end_frame` zorunludur (0'dan başlayan kare
+  numarası, `end_frame` dahil).
 
 ## 4. Veri seti ve sonuçlar
 
@@ -402,8 +435,8 @@ Tam liste: `python scripts/run_video.py -h`.
 
 | Yöntem | Ayar | TP | FP | FN | Precision | Recall | **F1** |
 |---|---|---|---|---|---|---|---|
-| **EAR, kalibre eşik (varsayılan)** | oran 0.70, N=2, 3 s kalibrasyon | 383 | 55 | 25 | 0.874 | 0.939 | **0.905** |
-| EAR, kalibre eşik (en iyi) | oran 0.65, N=1 | 381 | 47 | 27 | 0.890 | 0.934 | 0.911 |
+| **EAR, kalibre eşik (varsayılan)** | oran 0.70, N=2, 3 s kalibrasyon | 385 | 58 | 23 | 0.869 | 0.944 | **0.905** |
+| EAR, kalibre eşik (en iyi) | oran 0.55, N=1 | 375 | 32 | 33 | 0.921 | 0.919 | 0.920 |
 | EAR, sabit eşik (en iyi) | eşik 0.16, N=2 | 378 | 33 | 30 | 0.920 | 0.926 | 0.923 |
 | Haar Cascade (en iyi) | N=3 | 220 | 730 | 188 | 0.232 | 0.539 | 0.324 |
 
@@ -424,7 +457,7 @@ kişisinin iki videosudur (LOSO).
 
 | Yöntem | TP | FP | FN | Precision | Recall | **F1** | En kötü video F1 |
 |---|---|---|---|---|---|---|---|
-| EAR, kalibre eşik | 369 | 63 | 39 | 0.854 | 0.904 | **0.879** | 0.722 (eb8_01) |
+| EAR, kalibre eşik | 377 | 52 | 31 | 0.879 | 0.924 | **0.901** | 0.722 (eb8_01) |
 | EAR, sabit eşik | 378 | 37 | 30 | 0.911 | 0.926 | **0.919** | 0.815 (eb8_01) |
 | Haar Cascade | 191 | 719 | 217 | 0.210 | 0.468 | **0.290** | 0.109 |
 
@@ -432,20 +465,20 @@ kişisinin iki videosudur (LOSO).
 
 | Yöntem | TP | FP | FN | Precision | Recall | **F1** | En kötü kişi F1 |
 |---|---|---|---|---|---|---|---|
-| EAR, kalibre eşik | 368 | 65 | 40 | 0.850 | 0.902 | **0.875** | **0.773** (K2) |
+| EAR, kalibre eşik | 369 | 50 | 39 | 0.881 | 0.904 | **0.892** | **0.795** (K2) |
 | EAR, sabit eşik | 357 | 33 | 51 | 0.915 | 0.875 | **0.895** | 0.720 (K2) |
 | Haar Cascade | 184 | 661 | 224 | 0.218 | 0.451 | **0.294** | 0.237 |
 
-Yarım kırpmalar hariç (388 kırpma): LOSO F1 kalibre 0.902, sabit 0.914, Haar 0.283.
+Yarım kırpmalar hariç (388 kırpma): LOSO F1 kalibre 0.913, sabit 0.914, Haar 0.283.
 Katlarda seçilen ayarlar ve kat bazında sonuçlar: `results/cv_results.csv`, `results/cv_folds.csv`.
 
 **Gözlemler**
 - Sabit eşiğin F1'i LOVO'dan LOSO'ya **0.919 → 0.895** düşüyor. LOVO'da test kişisinin öbür
   videosu eğitimde olduğu için sabit eşik o kişinin göz açıklığına göre seçilebiliyordu; LOSO bunu
-  engelliyor. Kalibre eşik ise neredeyse hiç değişmiyor (0.879 → 0.875), çünkü kişiye uyumu
-  ayar seçimi yerine kalibrasyon sağlıyor.
-- **En kötü kişide** kalibre eşik sabit eşikten iyi (0.773'e karşı 0.720). Sabit eşik ortalamada
-  önde, ama göz açıklığı diğerlerinden farklı olan kişide daha çok düşüyor.
+  engelliyor. Kalibre eşik daha az düşüyor (0.901 → 0.892), çünkü kişiye uyumu ayar seçimi yerine
+  kalibrasyon sağlıyor. LOSO'da ikisi birbirine yakın (0.892 / 0.895).
+- **En kötü kişide** kalibre eşik sabit eşikten iyi (0.795'e karşı 0.720). Sabit eşik ortalamada
+  biraz önde, ama göz açıklığı diğerlerinden farklı olan kişide daha çok düşüyor.
 - Haar her iki protokolde de ~0.29. Sorun ayar seçimi değil, sinyalin kendisi.
 
 ### 4.4 Varsayılan ayar ve neden seçildi
@@ -453,8 +486,8 @@ Katlarda seçilen ayarlar ve kat bazında sonuçlar: `results/cv_results.csv`, `
 Varsayılan: **kalibre eşik, oran 0.70, N=2, 3 s kalibrasyon.** Gerekçe:
 
 1. **Kalibre mod.** Uygulama Eyeblink8'deki 4 kişi için değil, **yeni kullanıcılar** için.
-   LOSO'da kalibre mod en kötü kişide daha sağlam (0.773'e karşı 0.720), LOVO→LOSO geçişinde
-   neredeyse hiç kaybetmiyor. Eyeblink8'deki 4 kişinin açık göz EAR'ı birbirine yakın
+   LOSO'da kalibre mod en kötü kişide daha sağlam (0.795'e karşı 0.720), LOVO→LOSO geçişinde
+   daha az kaybediyor. Eyeblink8'deki 4 kişinin açık göz EAR'ı birbirine yakın
    (0.22–0.31); göz yapısı daha farklı bir kullanıcıda sabit eşiğin dezavantajı büyür. Sabit eşik
    kişinin açık göz EAR'ına yakın ya da üstündeyse göz hep "kapalı" görünür ve hiç kırpma sayılmaz
    (`tests/test_detector.py::test_calibration_adapts_to_small_eyes`: açık göz EAR'ı 0.18, sabit
@@ -465,30 +498,31 @@ Varsayılan: **kalibre eşik, oran 0.70, N=2, 3 s kalibrasyon.** Gerekçe:
 
    | Oran (N=2) | Genel F1 | K1 | K2 | K3 | K4 | En kötü kişi |
    |---|---|---|---|---|---|---|
-   | 0.55 | 0.907 | 0.930 | 0.773 | 0.951 | 0.948 | 0.773 |
-   | 0.60 | 0.904 | 0.891 | 0.821 | 0.972 | 0.937 | 0.821 |
-   | 0.65 (eski varsayılan) | 0.904 | 0.870 | 0.828 | 0.972 | 0.957 | 0.828 |
-   | **0.70** | **0.905** | 0.886 | 0.878 | 0.946 | 0.922 | **0.878** |
-   | 0.75 | 0.884 | 0.830 | 0.902 | 0.934 | 0.904 | 0.830 |
-   | 0.80 | 0.828 | 0.719 | 0.910 | 0.940 | 0.836 | 0.719 |
+   | 0.55 | 0.912 | 0.934 | 0.795 | 0.951 | 0.948 | 0.795 |
+   | 0.60 | 0.911 | 0.895 | 0.849 | 0.972 | 0.937 | 0.849 |
+   | 0.65 (eski varsayılan) | 0.914 | 0.882 | 0.856 | 0.972 | 0.957 | 0.856 |
+   | **0.70** | **0.905** | 0.881 | 0.884 | 0.946 | 0.922 | **0.881** |
+   | 0.75 | 0.890 | 0.843 | 0.909 | 0.934 | 0.904 | 0.843 |
+   | 0.80 | 0.846 | 0.768 | 0.912 | 0.940 | 0.836 | 0.768 |
 
-   Genel F1 0.55–0.70 arasında neredeyse sabit (~0.905), ama kişiler zıt yönde çekiyor: K2'nin
+   Genel F1 0.55–0.70 arasında birbirine yakın (0.905–0.914), ama kişiler zıt yönde çekiyor: K2'nin
    kırpmaları sığ (düşük oranda kaçıyor), K1'de aşağı bakma ve gülümseme çok (yüksek oranda yanlış
    alarm artıyor). 0.70 ikisinin dengelendiği nokta.
 
-3. **N=2.** N=1 bu veride aynı genel F1'i veriyor (0.70/N=1: 0.905), ama canlı webcam'de tek
+3. **N=2.** N=1 bu veride neredeyse aynı genel F1'i veriyor (0.70/N=1: 0.904), ama canlı webcam'de tek
    karelik landmark titremesi kırpma sayılmasın diye 2 ardışık kare istenir.
-4. **3 s kalibrasyon.** Kullanım kolaylığı için. Daha uzun kalibrasyon daha iyi (tablo aşağıda),
-   ama kullanıcıyı 10 s bekletmek arayüzde kötü bir deneyim.
+4. **3 s kalibrasyon.** Kullanım kolaylığı için. Daha uzun kalibrasyon tüm veride F1'i biraz
+   artırıyor (0.905 → 0.916), ama LOSO'da belirgin bir fark yok (tablo aşağıda); kullanıcıyı 10 s
+   bekletmeye değmiyor.
 
 | Kalibrasyon | Varsayılan ayar F1 (tüm veri) | LOVO F1 | LOSO F1 | LOSO en kötü kişi |
 |---|---|---|---|---|
-| 3 s | 0.905 | 0.879 | 0.875 | 0.773 |
-| 5 s | 0.908 | 0.886 | 0.874 | 0.750 |
-| 10 s | 0.913 | 0.903 | 0.893 | 0.790 |
+| 3 s | 0.905 | 0.901 | 0.892 | 0.795 |
+| 5 s | 0.907 | 0.889 | 0.893 | 0.828 |
+| 10 s | 0.916 | 0.904 | 0.888 | 0.790 |
 
 > **Dürüstlük notu:** 0.70 oranı tüm 8 video kullanılarak seçildi; bu yüzden 0.905'lik genel F1
-> iyimserdir. Seçim sürecinin görülmemiş bir kişideki dürüst tahmini **LOSO F1 = 0.875**'tir.
+> iyimserdir. Seçim sürecinin görülmemiş bir kişideki dürüst tahmini **LOSO F1 = 0.892**'dir.
 
 ### 4.5 Soukupová & Čech (2016) ile karşılaştırma
 
@@ -499,7 +533,7 @@ EAR yöntemini öneren çalışmanın Eyeblink8 sonuçlarıyla karşılaştırma
 | Soukupová, EAR eşikleme | Intraface | 0.779 | 0.779 | 0.779 | eşik 0.08, test verisinde en iyi F1 noktası |
 | Soukupová, EAR SVM | Intraface | 0.943 | 0.962 | **0.952** | ±6 karelik EAR penceresi, başka veri setlerinde (ZJU + Silesian) eğitilmiş |
 | **Bizim**, EAR sabit eşik, N=1 | MediaPipe | 0.893 | 0.919 | **0.906** | eşik 0.16, test verisinde en iyi F1 noktası (makaledeki eşiklemenin karşılığı) |
-| **Bizim**, varsayılan (kalibre 0.70, N=2) | MediaPipe | 0.863 | 0.926 | 0.894 | ayar bu protokole göre seçilmedi |
+| **Bizim**, varsayılan (kalibre 0.70, N=2) | MediaPipe | 0.858 | 0.931 | 0.893 | ayar bu protokole göre seçilmedi |
 
 Bizim satırlarımız **makalenin protokolüyle** yeniden hesaplandı (`policy=paper`,
 `blink.metrics.match_blinks_iou`): IoU'su 0.2'nin üzerindeki (tespit, etiket) çiftleri IoU'ya göre
@@ -524,7 +558,7 @@ birebir eşleştirilir. Aynı ayarlar bizim ±0.2 s toleranslı protokolümüzde
 - **Landmark farklı:** Intraface ve MediaPipe'ın EAR ölçekleri farklı (onların en iyi eşiği 0.08,
   bizimki 0.16), bu yüzden eşik değerleri karşılaştırılamaz.
 - **Eşik test verisinde seçildi:** hem makalenin eşikleme satırı hem bizim N=1 satırımız iyimserdir.
-  Bizim dürüst tahminimiz LOSO F1 = 0.875'tir (Bölüm 4.3).
+  Bizim dürüst tahminimiz LOSO F1 = 0.892'dir (Bölüm 4.3).
 - **Etiketsiz bölgeler:** biz etiketlemenin başlamadığı ilk 59–89 kareyi değerlendirme dışı
   bıraktık; tezin bunu nasıl yaptığı belli değil.
 
@@ -532,7 +566,7 @@ birebir eşleştirilir. Aynı ayarlar bizim ±0.2 s toleranslı protokolümüzde
 (0.906'ya karşı 0.779). Farkın en olası nedeni MediaPipe'ın daha kararlı göz noktaları ve 3D yüz
 ağıdır; ancak bunu tek değişkenle kanıtlayan bir deney yapmadık. Makalenin **SVM'i hâlâ daha iyi**
 (0.952). SVM, tek kare yerine 13 karelik EAR örüntüsüne bakıyor; aşağı bakma ve gülümseme gibi
-yavaş EAR düşüşlerini hızlı kırpmadan ayırabiliyor. Bizim FP'lerimizin %87'si tam olarak bu iki
+yavaş EAR düşüşlerini hızlı kırpmadan ayırabiliyor. Bizim FP'lerimizin %88'i tam olarak bu iki
 durumdan geliyor (Bölüm 4.6); bu, bir sonraki adım için en net iyileştirme yönü.
 
 ### 4.6 Yanlış alarm ve kaçırma analizi
@@ -555,20 +589,20 @@ FaceLandmarker'ın **blendshape** skorlarıyla otomatik yapılır (aynı model, 
 | FN | Yüz bulunamadı | kırpma boyunca yüz yok (bu veride 0) |
 | FN | Diğer (eşleştirme) | EAR N kare eşik altında kaldı ama tespit bu etiketle eşleşmedi (ör. yakın iki kırpma tek tespit oldu) |
 
-**Sonuç** (408 etiket, 438 tespit):
+**Sonuç** (408 etiket, 443 tespit):
 
 | Tür | Neden | Adet | Oran |
 |---|---|---|---|
-| FP (55) | **Aşağı bakma** | 24 | 43.6 % |
-| FP | **Gülümseme** | 24 | 43.6 % |
-| FP | Diğer | 7 | 12.7 % |
-| FN (25) | EAR eşiğe inmedi | 16 | 64.0 % |
-| FN | Diğer (eşleştirme) | 5 | 20.0 % |
-| FN | N kareden kısa | 4 | 16.0 % |
+| FP (58) | **Gülümseme** | 27 | 46.6 % |
+| FP | **Aşağı bakma** | 24 | 41.4 % |
+| FP | Diğer | 7 | 12.1 % |
+| FN (23) | EAR eşiğe inmedi | 16 | 69.6 % |
+| FN | Diğer (eşleştirme) | 4 | 17.4 % |
+| FN | N kareden kısa | 3 | 13.0 % |
 
-Video bazında FP/FN: eb8_01 22/2 · eb8_02 4/3 · eb8_03 5/11 · eb8_04 0/6 · eb8_08 6/0 ·
-eb8_09 1/1 · eb8_10 11/1 · eb8_11 6/1. FP'lerin %40'ı tek videoda (eb8_01: içecek içme, aşağı
-bakma), FN'lerin %68'i tek kişide (K2: sığ kırpmalar).
+Video bazında FP/FN: eb8_01 22/2 · eb8_02 7/2 · eb8_03 5/11 · eb8_04 0/5 · eb8_08 6/0 ·
+eb8_09 1/1 · eb8_10 11/1 · eb8_11 6/1. FP'lerin %38'i tek videoda (eb8_01: içecek içme, aşağı
+bakma), FN'lerin %70'i tek kişide (K2: sığ kırpmalar).
 
 **Gülümseme** — her örnekte sol kare 1.5 s önceki normal hâl, sağ kare alarm anı. Yanaklar
 yükselip alt göz kapağını yukarı itiyor; göz kısılıyor ve EAR eşiğin altına iniyor (mouthSmile ≈ 0.95):
@@ -616,23 +650,24 @@ eşik oranının neden 0.55–0.70 arasında en iyi sonucu verdiğini açıklıy
 
 ### 4.8 Yorum
 
-1. **EAR, Haar'dan çok daha iyi (LOVO F1 ≈ 0.88–0.92'ye karşı 0.29).** Haar'ın göz kaskadı açık
+1. **EAR, Haar'dan çok daha iyi (LOVO F1 ≈ 0.90–0.92'ye karşı 0.29).** Haar'ın göz kaskadı açık
    gözü de sık sık kaçırıyor (EAR-zaman grafiğinin alt paneli: göz açıkken bile uzun "0 göz"
    bölümleri var). Bu yüzden "göz yok = kapalı" kuralı yüzlerce FP üretiyor. N'yi artırmak FP'yi
    azaltıyor ama gerçek kırpmaları da kaçırıyor. EAR ise sürekli bir geometrik ölçü olduğu için
    kırpmada keskin ve tutarlı bir düşüş veriyor.
-2. **Kalibrasyon penceresi kritik.** Kök neden ölçüldü: eb8_04'te ilk 3 s'de kişi henüz kameraya
-   düzgün bakmıyor; kalibrasyon açık göz EAR'ını %37 düşük ölçüyor, eşik çok aşağıda kalıyor ve
-   kırpmalar kaçıyor. Kalibrasyonu 10 s'ye uzatınca LOVO F1 0.879 → 0.903, LOSO F1 0.875 → 0.893
-   oluyor (`results/calib_sensitivity.csv`). Canlı kullanımda kullanıcıya kalibrasyon sırasında
-   kameraya bakması söylendiği ve *Kalibrasyonu yeniden başlat* düğmesi olduğu için bu sorun büyük
-   ölçüde önlenebilir.
+2. **Kalibrasyon penceresi kritik.** İki videoda (eb8_02, eb8_04) ilk 43–59 karede yüz
+   görünmüyor. Kalibrasyon süresi eskiden videonun başında başlıyordu; bu videolarda eşik yalnızca
+   ~10 kareyle hesaplanıyordu (eb8_04'te açık göz EAR'ı tüm videoya göre %37 düşük). Süre artık
+   yüzün ilk görüldüğü anda başlıyor. Bu düzeltmeyle varsayılan ayarın F1'i değişmedi (0.905;
+   TP/FP/FN 383/55/25 → 385/58/23), LOSO F1 0.875 → 0.892, LOVO 0.879 → 0.901 oldu. eb8_04'te
+   ilk 3 s'de kişi hâlâ kameraya tam bakmıyor ve ölçüm %24 düşük. Canlı kullanımda kullanıcıya
+   kalibrasyon sırasında kameraya bakması söylenir ve *Kalibrasyonu yeniden başlat* düğmesi vardır.
 3. **LOVO iyimser, LOSO dürüst.** Aynı kişinin iki videosu olduğundan LOVO'da kişiye özgü bilgi
    ayar seçimine sızıyor; sabit eşik bundan en çok yararlanan yöntem (LOVO 0.919 → LOSO 0.895).
-   Kalibre eşik kişiye uyumu kalibrasyonla sağladığı için iki protokolde neredeyse aynı (0.879 /
-   0.875) ve en kötü kişide daha sağlam. Varsayılan bu yüzden kalibre (Bölüm 4.4).
-4. **Hataların çoğu ifade ve bakış kaynaklı:** FP'lerin %87'si aşağı bakma ve gülümseme;
-   FN'lerin %64'ü EAR'ın eşiğe hiç inmediği sığ kırpmalar (Bölüm 4.6).
+   Kalibre eşik kişiye uyumu kalibrasyonla sağladığı için daha az düşüyor (0.901 → 0.892) ve en
+   kötü kişide daha sağlam. Varsayılan bu yüzden kalibre (Bölüm 4.4).
+4. **Hataların çoğu ifade ve bakış kaynaklı:** FP'lerin %88'i gülümseme ve aşağı bakma;
+   FN'lerin %70'i EAR'ın eşiğe hiç inmediği sığ kırpmalar (Bölüm 4.6).
 
 Tüm sayılar: `results/results.md`, `results/eval_grid.csv`, `results/cv_results.csv`,
 `results/cv_folds.csv`, `results/subject_robustness.csv`, `results/paper_comparison.csv`,
@@ -640,21 +675,30 @@ Tüm sayılar: `results/results.md`, `results/eval_grid.csv`, `results/cv_result
 
 ## 5. Bilinen kısıtlar
 
-- **Bakış yönü:** aşağı bakmak EAR'ı kırpmaya benzer şekilde düşürür (FP'lerin %44'ü). Baş pozu
+- **Bakış yönü:** aşağı bakmak EAR'ı kırpmaya benzer şekilde düşürür (FP'lerin %41'i). Baş pozu
   (pitch) bu veride neredeyse değişmiyor; `eyeLookDown` blendshape'i daha iyi bir ipucu (4.6).
-- **Yüz ifadesi:** gülümseme ve göz kısma EAR'ı düşürür (FP'lerin %44'ü).
+- **Yüz ifadesi:** gülümseme ve göz kısma EAR'ı düşürür (FP'lerin %47'si). İfade filtresi bunu
+  azaltır ama kaçırılan kırpmayı artırır ve bir kişide kötüleştirir (Bölüm 3.1); varsayılan kapalı.
 - **Yarım kırpmalar:** göz tam kapanmazsa EAR eşiğin altına inmeyebilir.
 - **Kalibrasyon varsayımı:** ilk saniyelerde kişinin gözü açık olmalı ve kameraya bakmalı.
-- **Kare hızı:** 30 fps'de bir kırpmanın kapalı kısmı 2–4 karedir; 15 fps'lik bir webcam'de N=2
-  kırpmaları kaçırabilir (`--consec-frames 1` deneyin).
+- **Kare hızı:** 30 fps'de bir kırpmanın kapalı kısmı 2–4 karedir; 15 fps'lik bir webcam'de bu
+  1–2 kareye iner ve N=2 hızlı kırpmaları kaçırabilir (N=1 deneyin). 15 fps yalnızca sentetik
+  EAR dizisiyle test edildi, gerçek 15 fps kamerayla ölçülmedi.
+- **Tek yüz:** MediaPipe `num_faces=1` ile çalışır; kadrajda iki kişi varsa yalnızca birinin
+  gözleri izlenir (hangisi olacağı modele bağlı). Video analizi de tek kişi varsayar.
+- **Karanlık ortam:** loş ışıkta yüz bulunamayabilir; uygulama bunu "Ortam çok karanlık" diye
+  söyler ama algılamayı iyileştirmez. Karanlık eşiği (ortalama parlaklık < 40/255) ölçümle değil
+  sezgiyle seçildi.
 - **Veri seti küçük:** 4 kişi (her kişiden 2 video), ev ortamı, çoğunlukla gözlüksüz. LOSO yalnızca
   4 kat; en kötü kişi F1'i tek kişiye bağlı ve gürültülü. Varsayılan oran da bu 4 kişiyle seçildi.
   Farklı ışık, gözlük ve etnik köken için genelleme ölçülmedi.
 - **Video–kişi eşlemesi** görsel olarak yapıldı (veri setinde kişi bilgisi yok). Kıyafet, oda ve
   kayıt oturumu net olduğu için hata olasılığı düşük, ama resmî bir kaynakla doğrulanmadı.
-- **Gerçek kamera ile test:** geliştirme ortamında fiziksel kamera yoktu. Arayüzün canlı sekmesi
-  Chromium'un sahte kamerasına Eyeblink8 videosu verilerek uçtan uca test edildi (WebRTC, ~31 fps).
-  `scripts/run_webcam.py` (OpenCV penceresi) gerçek kamerayla denenmedi.
+- **Gerçek kamera ve Windows ile test:** geliştirme ortamında (Linux) fiziksel kamera ve Windows
+  yoktu. Arayüzün canlı sekmesi Chromium'un sahte kamerasına Eyeblink8 videosu verilerek uçtan uca
+  test edildi. `scripts/run_webcam.py` (OpenCV penceresi), `run.bat` ve Türkçe karakterli Windows
+  klasör yolları gerçek bir Windows makinede denenmedi; Türkçe karakterli yollar yalnızca Linux'ta
+  test edildi (Windows için kısa yol yedeği kodda var).
 - **Canlı panel gecikmesi:** metrikler ~4 kez/sn güncellenir; video karesi ile yan panel arasında
   birkaç karelik fark olabilir.
 - Etiketler bir kırpmayı kapanmanın başından açılmanın sonuna kadar işaretliyor (~7–9 kare);
@@ -676,8 +720,12 @@ src/blink/
   video.py          kare işleme, H.264 video yazımı, ekran çizimi
   pipeline.py       BlinkPipeline (canlı) + analyze_video (dosya); arayüz ve scriptler ortak kullanır
   expression.py     ifade filtresi (gülümseme / aşağı bakma), yalnızca canlı kamerada
+  labels.py         yüklenen etiket CSV'sinin okunması ve doğrulanması
 app.py              Streamlit arayüzü (2 sekme: Canlı Kamera, Video Analizi)
+.streamlit/         tema (pembe palet, yazı tipi)
 run.bat, run.sh     tek komutla kurulum + başlatma (Windows / macOS-Linux)
+requirements.txt    çalışma paketleri (alt/üst sürüm sınırlı); requirements-dev.txt: pytest, ruff
+pyproject.toml      pytest ve ruff ayarları
 scripts/
   download_model.py, download_dataset.py, convert_labels.py,
   run_webcam.py, run_video.py, evaluate.py (grid, LOVO, LOSO, makale kıyası),
@@ -685,8 +733,9 @@ scripts/
   (ifade filtresi, LOSO), verify_eye_indices.py, make_method_figures.py
 assets/             yöntem şeması görseli
 docs/screenshots/   arayüz ekran görüntüleri
-tests/              pytest (EAR, durum makinesi, kalibrasyon, eşleştirme, ifade filtresi,
-                    canlı sayaç senkronu, arayüz ayar değişimi)
+tests/              pytest: EAR, durum makinesi, kalibrasyon, eşleştirme, ifade filtresi, etiket
+                    CSV'si, kenar durumlar, video okuma/yazma, gerçek modelle uçtan uca (model ve
+                    veri yoksa atlanır), canlı sayaç senkronu, arayüz (Streamlit AppTest)
 data/               veri seti (git'e eklenmez)
 results/            değerlendirme tabloları ve grafikler
   results.md, eval_grid.csv, best_settings.csv, cv_results.csv, cv_folds.csv,

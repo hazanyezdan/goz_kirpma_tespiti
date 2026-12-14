@@ -27,7 +27,6 @@ from blink.video import (
     imwrite,
     iter_video,
     open_video,
-    video_fps,
     video_info,
 )
 
@@ -61,7 +60,7 @@ def eb8_clip(tmp_path_factory):
             break
         if i >= start:
             frames.append(f)
-    out = _write_video(tmp_path_factory.mktemp("klip") / "kısa_klip_ğüş.avi", frames, video_fps(src))
+    out = _write_video(tmp_path_factory.mktemp("klip") / "kısa_klip_ğüş.avi", frames, video_info(src)[0])
     lab = pd.read_csv(ROOT / row.label_path)
     lab = lab[(lab.start_frame >= start) & (lab.end_frame < start + n)].copy()
     lab[["start_frame", "end_frame"]] -= start

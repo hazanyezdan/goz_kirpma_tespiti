@@ -1,6 +1,6 @@
 """İfade filtresi: gülümseme ve aşağı bakmadan doğan yanlış alarmları bastırır.
 
-Eyeblink8 hata analizinde (scripts/analyze_errors.py) yanlış alarmların ~%87'si
+Eyeblink8 hata analizinde (scripts/analyze_errors.py) yanlış alarmların ~%88'i
 iki durumdan geliyordu:
   - Gülümseme: yanaklar alt kapağı iter, göz kısılır, EAR eşiğin altına iner.
   - Aşağı bakma: üst kapak iner, göz açık olduğu hâlde EAR düşer.
@@ -22,14 +22,14 @@ karar verilir. Normalize EAR = EAR / kişinin açık göz EAR'ı (göz ne kadar 
 
 NEDEN olay sırasındaki eyeLookDown tek başına yetmiyor: gerçek kırpmada kapak inince
 model bunu aşağı bakış sanır, skor gerçek kırpmada daha yüksektir (medyan 0.69'a karşı
-0.44). Bu yüzden kısa olaylarda "öncesi" skoru, uzun olaylarda gözün yarı açık kalması aranır.
+0.42). Bu yüzden kısa olaylarda "öncesi" skoru, uzun olaylarda gözün yarı açık kalması aranır.
 
 Uzun kapanma (yorgunluk) uyarısı da aynı kararla bastırılır; göz gerçekten kapanırsa
 (normalize EAR < 0.45) uyarı verilir.
 
-Eyeblink8'de (varsayılan dedektör, 383 doğru / 55 yanlış tespit) 55 yanlış alarmın 36'sını
-kaldırıp 5 gerçek kırpmayı kaybediyor (F1 0.905 → 0.939). Eşikler aynı veride seçildiği
-için bu iyimserdir. Eşikler kişi-dışarıda-bırak (LOSO) içinde seçilince F1 0.905 → 0.917
+Eyeblink8'de (varsayılan dedektör, 385 doğru / 58 yanlış tespit) 58 yanlış alarmın 40'ını
+kaldırıp 5 gerçek kırpmayı kaybediyor (F1 0.905 → 0.943). Eşikler aynı veride seçildiği
+için bu iyimserdir. Eşikler kişi-dışarıda-bırak (LOSO) içinde seçilince F1 0.905 → 0.929
 (scripts/evaluate_expression_filter.py; bir kişide düşüyor). Filtre isteğe bağlıdır ve
 varsayılan olarak kapalıdır.
 """

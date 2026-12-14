@@ -119,11 +119,6 @@ def iter_video(path: str | Path) -> Iterator[tuple[int, float, np.ndarray]]:
         cap.release()
 
 
-def video_fps(path: str | Path) -> float:
-    """Videonun fps değeri (okunamazsa 30)."""
-    return video_info(path)[0]
-
-
 class FrameProcessor:
     """Tek bir kare için landmark + EAR (+ isteğe bağlı Haar) hesaplar."""
 
