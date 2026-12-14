@@ -12,14 +12,17 @@ from blink.ear import ear_both_eyes, eye_aspect_ratio
 def make_eye(width: float, height: float) -> np.ndarray:
     """p1..p6 sırasıyla sentetik göz: genişlik `width`, açıklık `height`."""
     w, h = width, height
-    return np.array([
-        [0, 0],            # p1 köşe
-        [w / 3, -h / 2],   # p2 üst
-        [2 * w / 3, -h / 2],  # p3 üst
-        [w, 0],            # p4 köşe
-        [2 * w / 3, h / 2],   # p5 alt (p3'ün karşısı)
-        [w / 3, h / 2],    # p6 alt (p2'nin karşısı)
-    ], dtype=float)
+    return np.array(
+        [
+            [0, 0],  # p1 köşe
+            [w / 3, -h / 2],  # p2 üst
+            [2 * w / 3, -h / 2],  # p3 üst
+            [w, 0],  # p4 köşe
+            [2 * w / 3, h / 2],  # p5 alt (p3'ün karşısı)
+            [w / 3, h / 2],  # p6 alt (p2'nin karşısı)
+        ],
+        dtype=float,
+    )
 
 
 def test_ear_known_value():
@@ -54,7 +57,7 @@ def test_ear_wrong_shape_raises():
 
 def test_ear_both_eyes_average():
     lm = np.zeros((478, 2))
-    lm[list(LEFT_EYE_IDX)] = make_eye(30, 10)        # 1/3
+    lm[list(LEFT_EYE_IDX)] = make_eye(30, 10)  # 1/3
     lm[list(RIGHT_EYE_IDX)] = make_eye(30, 6) + 100  # 0.2
     left, right, mean = ear_both_eyes(lm)
     assert left == pytest.approx(1 / 3)

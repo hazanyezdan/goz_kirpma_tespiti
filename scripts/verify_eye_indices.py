@@ -17,11 +17,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import _bootstrap  # noqa: F401
 import cv2
 import numpy as np
 import pandas as pd
 
-import _bootstrap  # noqa: F401
 from blink.config import DATA_DIR, LEFT_EYE_IDX, RESULTS_DIR, RIGHT_EYE_IDX, ROOT_DIR
 from blink.landmarks import FaceLandmarkDetector
 from blink.video import imwrite, iter_video
@@ -51,11 +51,14 @@ def geometry_ok(eye: np.ndarray) -> bool:
 
 def main(step: int) -> None:
     from mediapipe.tasks.python import vision
+
     C = vision.FaceLandmarksConnections
     contour = lambda cs: {c.start for c in cs} | {c.end for c in cs}  # noqa: E731
-    print("1) Resmi kontur kontrolü:",
-          set(LEFT_EYE_IDX) <= contour(C.FACE_LANDMARKS_LEFT_EYE),
-          set(RIGHT_EYE_IDX) <= contour(C.FACE_LANDMARKS_RIGHT_EYE))
+    print(
+        "1) Resmi kontur kontrolü:",
+        set(LEFT_EYE_IDX) <= contour(C.FACE_LANDMARKS_LEFT_EYE),
+        set(RIGHT_EYE_IDX) <= contour(C.FACE_LANDMARKS_RIGHT_EYE),
+    )
 
     index = pd.read_csv(DATA_DIR / "labels" / "index.csv")
     rows = []
@@ -73,19 +76,29 @@ def main(step: int) -> None:
                 pairs = [(R[0], c[0:2]), (R[3], c[2:4]), (L[0], c[4:6]), (L[3], c[6:8])]
                 err = [float(np.linalg.norm(a - np.array(b))) for a, b in pairs]
                 eye_w = float(np.linalg.norm(R[0] - R[3]))
-                rows.append({"video": v.video_id, "frame": idx, "corner_err_px": np.mean(err),
-                             "eye_width_px": eye_w, "geom_ok": geometry_ok(L) and geometry_ok(R)})
+                rows.append(
+                    {
+                        "video": v.video_id,
+                        "frame": idx,
+                        "corner_err_px": np.mean(err),
+                        "eye_width_px": eye_w,
+                        "geom_ok": geometry_ok(L) and geometry_ok(R),
+                    }
+                )
                 if sample_img is None and idx > 300:
                     sample_img = (frame.copy(), lm)
     df = pd.DataFrame(rows)
     print(f"2) Geometrik sıra doğru: {df.geom_ok.sum()}/{len(df)} kare")
-    print(f"3) Köşe hatası (elle etiket vs MediaPipe p1/p4): ort {df.corner_err_px.mean():.2f} px, "
-          f"medyan {df.corner_err_px.median():.2f} px, göz genişliği ort {df.eye_width_px.mean():.1f} px "
-          f"(hata/genişlik = %{100 * df.corner_err_px.mean() / df.eye_width_px.mean():.1f})")
+    print(
+        f"3) Köşe hatası (elle etiket vs MediaPipe p1/p4): ort {df.corner_err_px.mean():.2f} px, "
+        f"medyan {df.corner_err_px.median():.2f} px, göz genişliği ort {df.eye_width_px.mean():.1f} px "
+        f"(hata/genişlik = %{100 * df.corner_err_px.mean() / df.eye_width_px.mean():.1f})"
+    )
     out_dir = RESULTS_DIR / "index_check"
     out_dir.mkdir(parents=True, exist_ok=True)
     df.groupby("video")[["corner_err_px", "eye_width_px", "geom_ok"]].mean().round(3).to_csv(
-        out_dir / "eye_index_check.csv")
+        out_dir / "eye_index_check.csv"
+    )
 
     if sample_img is not None:
         frame, lm = sample_img
@@ -100,10 +113,10 @@ def main(step: int) -> None:
             for k, (i, (x, y)) in enumerate(zip(idx_set, pts)):
                 cv2.circle(crop, (x, y), 4, (0, 255, 255), -1, cv2.LINE_AA)
                 # Etiket konumu: p1 solda, p4 sağda, p2/p3 üstte, p5/p6 altta (çakışmasın).
-                dx, dy = {0: (-75, 5), 1: (-60, -14), 2: (5, -14),
-                          3: (10, 5), 4: (5, 24), 5: (-60, 24)}[k]
-                cv2.putText(crop, f"p{k + 1}({i})", (x + dx, y + dy), cv2.FONT_HERSHEY_SIMPLEX,
-                            0.42, col, 1, cv2.LINE_AA)
+                dx, dy = {0: (-75, 5), 1: (-60, -14), 2: (5, -14), 3: (10, 5), 4: (5, 24), 5: (-60, 24)}[k]
+                cv2.putText(
+                    crop, f"p{k + 1}({i})", (x + dx, y + dy), cv2.FONT_HERSHEY_SIMPLEX, 0.42, col, 1, cv2.LINE_AA
+                )
         imwrite(out_dir / "eye_indices.png", crop)
     print(f"Kaydedildi: {out_dir}")
 

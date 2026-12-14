@@ -80,7 +80,9 @@ def match_blinks(
 
     candidates = sorted(
         (_center_dist(preds[i], gts[j]), i, j)
-        for i in pred_ids for j in range(len(gts)) if _overlaps(preds[i], gts[j], tol)
+        for i in pred_ids
+        for j in range(len(gts))
+        if _overlaps(preds[i], gts[j], tol)
     )
     used_p: set[int] = set()
     used_g: set[int] = set()
@@ -131,8 +133,7 @@ def match_blinks_iou(
     else:
         pred_ids = list(range(len(preds)))
     candidates = sorted(
-        ((iou, i, j) for i in pred_ids for j in range(len(gts))
-         if (iou := interval_iou(preds[i], gts[j])) > min_iou),
+        ((iou, i, j) for i in pred_ids for j in range(len(gts)) if (iou := interval_iou(preds[i], gts[j])) > min_iou),
         key=lambda c: -c[0],
     )
     used_p: set[int] = set()
@@ -144,5 +145,4 @@ def match_blinks_iou(
         used_p.add(i)
         used_g.add(j)
         pairs.append((i, j))
-    return MatchResult(tp=len(pairs), fp=len(pred_ids) - len(pairs), fn=len(gts) - len(pairs),
-                       pairs=sorted(pairs))
+    return MatchResult(tp=len(pairs), fp=len(pred_ids) - len(pairs), fn=len(gts) - len(pairs), pairs=sorted(pairs))

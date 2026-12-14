@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .baseline_haar import HaarEyeDetector
-from .config import LEFT_EYE_IDX, RIGHT_EYE_IDX, DetectorConfig, LandmarkerConfig
+from .config import LEFT_EYE_IDX, RIGHT_EYE_IDX, LandmarkerConfig
 from .detector import BlinkDetector, EyeState
 from .ear import ear_both_eyes
 from .landmarks import FaceLandmarkDetector
@@ -149,8 +149,9 @@ class FrameProcessor:
         self.landmarker.close()
 
 
-def extract_signals(video_path: str | Path, with_haar: bool = True,
-                    lm_cfg: LandmarkerConfig | None = None) -> pd.DataFrame:
+def extract_signals(
+    video_path: str | Path, with_haar: bool = True, lm_cfg: LandmarkerConfig | None = None
+) -> pd.DataFrame:
     """Videonun tüm kareleri için EAR (ve Haar skoru) tablosunu çıkarır.
 
     Değerlendirmede bu tablo önbelleğe alınır: pahalı kısım (landmark) bir kez
@@ -161,11 +162,17 @@ def extract_signals(video_path: str | Path, with_haar: bool = True,
     try:
         for idx, t, frame in iter_video(video_path):
             fi = proc.process(frame, idx, t)
-            rows.append({
-                "frame": idx, "time": t, "face_found": fi.landmarks is not None,
-                "ear_left": fi.ear_left, "ear_right": fi.ear_right, "ear": fi.ear,
-                "haar_score": np.nan if fi.haar_score is None else fi.haar_score,
-            })
+            rows.append(
+                {
+                    "frame": idx,
+                    "time": t,
+                    "face_found": fi.landmarks is not None,
+                    "ear_left": fi.ear_left,
+                    "ear_right": fi.ear_right,
+                    "ear": fi.ear,
+                    "haar_score": np.nan if fi.haar_score is None else fi.haar_score,
+                }
+            )
     finally:
         proc.close()
     return pd.DataFrame(rows)
@@ -187,6 +194,7 @@ class H264Writer:
     def _open(self, w: int, h: int) -> None:
         try:
             import av
+
             self._container = av.open(self.path, mode="w")
             self._stream = self._container.add_stream("libx264", rate=round(self.fps))
             cc = self._stream.codec_context
@@ -195,8 +203,7 @@ class H264Writer:
             cc.options = {"crf": "23", "preset": "veryfast"}
         except Exception:  # PyAV yok ya da libx264 yok -> OpenCV ile devam
             self._container = self._stream = None
-            self._cv_writer = cv2.VideoWriter(self.path, cv2.VideoWriter_fourcc(*"mp4v"),
-                                              self.fps, (w, h))
+            self._cv_writer = cv2.VideoWriter(self.path, cv2.VideoWriter_fourcc(*"mp4v"), self.fps, (w, h))
 
     def write(self, frame_bgr: np.ndarray) -> None:
         if self._container is None and self._cv_writer is None:
@@ -205,8 +212,9 @@ class H264Writer:
             self._cv_writer.write(frame_bgr)
             return
         import av
+
         cc = self._stream.codec_context
-        frame = av.VideoFrame.from_ndarray(frame_bgr[:cc.height, :cc.width], format="bgr24")
+        frame = av.VideoFrame.from_ndarray(frame_bgr[: cc.height, : cc.width], format="bgr24")
         for packet in self._stream.encode(frame):
             self._container.mux(packet)
 
@@ -221,9 +229,15 @@ class H264Writer:
 
 # --- Çizim -------------------------------------------------------------------
 
-def draw_overlay(frame: np.ndarray, info: FrameInfo, det: BlinkDetector,
-                 show_haar: bool = False, signal: float | None = None,
-                 signal_name: str = "EAR") -> np.ndarray:
+
+def draw_overlay(
+    frame: np.ndarray,
+    info: FrameInfo,
+    det: BlinkDetector,
+    show_haar: bool = False,
+    signal: float | None = None,
+    signal_name: str = "EAR",
+) -> np.ndarray:
     """Göz noktalarını, sinyali (EAR ya da Haar skoru), durumu ve sayaçları çizer.
 
     `signal` verilmezse EAR gösterilir; Haar yönteminde Haar skoru verilir.
@@ -259,8 +273,7 @@ def draw_overlay(frame: np.ndarray, info: FrameInfo, det: BlinkDetector,
         prog = det.calibrator.progress if det.calibrator else 0.0
         put(f"Kalibrasyon... %{prog * 100:.0f} (gozler acik, normal bakin)", 1, YELLOW)
     else:
-        put(f"Esik: {det.threshold:.3f}  Durum: {det.state.value}", 1,
-            RED if det.state == EyeState.CLOSED else WHITE)
+        put(f"Esik: {det.threshold:.3f}  Durum: {det.state.value}", 1, RED if det.state == EyeState.CLOSED else WHITE)
     put(f"Kirpma: {det.blink_count}", 2, GREEN)
     bpm = det.blinks_per_minute
     put(f"Kirpma/dk: {'-' if math.isnan(bpm) else f'{bpm:.1f}'}", 3)

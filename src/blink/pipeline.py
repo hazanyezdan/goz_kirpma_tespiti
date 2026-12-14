@@ -43,9 +43,15 @@ class BlinkPipeline:
     Son `history_s` saniyenin sinyal geçmişini de tutar (canlı grafik için).
     """
 
-    def __init__(self, cfg: DetectorConfig | None = None, method: str = "EAR",
-                 lm_cfg: LandmarkerConfig | None = None, history_s: float = 10.0,
-                 expression_filter: bool = False, processor: FrameProcessor | None = None) -> None:
+    def __init__(
+        self,
+        cfg: DetectorConfig | None = None,
+        method: str = "EAR",
+        lm_cfg: LandmarkerConfig | None = None,
+        history_s: float = 10.0,
+        expression_filter: bool = False,
+        processor: FrameProcessor | None = None,
+    ) -> None:
         """
         Args:
             processor: Hazır bir FrameProcessor (MediaPipe modeli yüklü). Verilirse yeniden
@@ -57,8 +63,9 @@ class BlinkPipeline:
         # İfade filtresi (gülümseme / aşağı bakma) yalnızca EAR yönteminde anlamlı:
         # karar için normalize EAR gerekir. Açıksa MediaPipe'tan ifade skorları da istenir.
         # "Uzun olay" sınırı uzun kapanma uyarısıyla aynı: ifadeyi tutarken uyarı da çıkmasın.
-        self.expr = (ExpressionFilter(held_s=self.base_cfg.long_closure_s)
-                     if (expression_filter and method == "EAR") else None)
+        self.expr = (
+            ExpressionFilter(held_s=self.base_cfg.long_closure_s) if (expression_filter and method == "EAR") else None
+        )
         if self.expr is not None:
             lm_cfg = replace(lm_cfg or LandmarkerConfig(), output_blendshapes=True)
         self.suppressed: list[tuple[float, str]] = []  # (zaman, neden) — sayılmayan alarmlar
@@ -102,8 +109,9 @@ class BlinkPipeline:
         vals = vals[~np.isnan(vals)]
         return float(np.percentile(vals, 80)) if len(vals) else float("nan")
 
-    def _apply_expression_filter(self, info: FrameInfo, sig: float | None, blinks: list[Blink],
-                                 t: float) -> list[Blink]:
+    def _apply_expression_filter(
+        self, info: FrameInfo, sig: float | None, blinks: list[Blink], t: float
+    ) -> list[Blink]:
         """Göz kapalı göründüğü sürece ifade skorlarını toplar; ifade kaynaklı kırpmayı geri alır.
 
         Not: kalibrasyon sırasında tamponlanıp sonradan sayılan kırpmalara uygulanmaz
@@ -137,11 +145,16 @@ class BlinkPipeline:
         return self.expr is None or self.expr.verdict() is None
 
     def draw(self, frame: np.ndarray, info: FrameInfo) -> np.ndarray:
-        return draw_overlay(frame, info, self.det, show_haar=(self.method == "Haar"),
-                            signal=self.signal_of(info), signal_name=self.signal_name)
+        return draw_overlay(
+            frame,
+            info,
+            self.det,
+            show_haar=(self.method == "Haar"),
+            signal=self.signal_of(info),
+            signal_name=self.signal_name,
+        )
 
-    def retune(self, cfg: DetectorConfig, expression_filter: bool,
-               processor: FrameProcessor | None = None) -> bool:
+    def retune(self, cfg: DetectorConfig, expression_filter: bool, processor: FrameProcessor | None = None) -> bool:
         """Ayarları çalışırken değiştirir: sayaç korunur, model yeniden yüklenmez.
 
         Yöntem (EAR/Haar) bu yolla değiştirilemez; o durumda yeni BlinkPipeline kurulur.
@@ -160,8 +173,9 @@ class BlinkPipeline:
             self.expr.held_s = cfg.long_closure_s
         if processor is None and want_expr and not self.proc.lm_cfg.output_blendshapes:
             # Filtre ifade skorlarına ihtiyaç duyar: skor üreten bir model kurulur.
-            processor = FrameProcessor(replace(self.proc.lm_cfg, output_blendshapes=True),
-                                       with_haar=self.proc.haar is not None)
+            processor = FrameProcessor(
+                replace(self.proc.lm_cfg, output_blendshapes=True), with_haar=self.proc.haar is not None
+            )
             if self._owns_proc:
                 self.proc.close()
             self.proc, self._owns_proc = processor, True
@@ -181,8 +195,8 @@ class BlinkPipeline:
 class VideoAnalysis:
     """Tam video analizinin sonucu."""
 
-    blinks: pd.DataFrame   # blink_id, start_frame, end_frame, start_time, end_time, duration, long_closure
-    frames: pd.DataFrame   # frame, time, face_found, ear_left, ear_right, ear, signal, threshold, state
+    blinks: pd.DataFrame  # blink_id, start_frame, end_frame, start_time, end_time, duration, long_closure
+    frames: pd.DataFrame  # frame, time, face_found, ear_left, ear_right, ear, signal, threshold, state
     fps: float
     threshold: float
     open_ear: float
@@ -204,13 +218,16 @@ class VideoAnalysis:
         }
 
 
-BLINK_COLUMNS = ["blink_id", "start_frame", "end_frame", "start_time", "end_time", "duration",
-                 "long_closure"]
+BLINK_COLUMNS = ["blink_id", "start_frame", "end_frame", "start_time", "end_time", "duration", "long_closure"]
 
 
-def analyze_video(video: str | Path, cfg: DetectorConfig | None = None, method: str = "EAR",
-                  out_video: str | Path | None = None,
-                  progress: Callable[[int, int], None] | None = None) -> VideoAnalysis:
+def analyze_video(
+    video: str | Path,
+    cfg: DetectorConfig | None = None,
+    method: str = "EAR",
+    out_video: str | Path | None = None,
+    progress: Callable[[int, int], None] | None = None,
+) -> VideoAnalysis:
     """Bir videoyu baştan sona işler.
 
     Args:
@@ -229,11 +246,18 @@ def analyze_video(video: str | Path, cfg: DetectorConfig | None = None, method: 
         for idx, t, frame in iter_video(video):
             info, _ = pipe.step(frame, idx, t)
             sig = pipe.signal_of(info)
-            rows.append({
-                "frame": idx, "time": t, "face_found": info.landmarks is not None,
-                "ear_left": info.ear_left, "ear_right": info.ear_right, "ear": info.ear,
-                "signal": np.nan if sig is None else sig, "state": pipe.det.state.value,
-            })
+            rows.append(
+                {
+                    "frame": idx,
+                    "time": t,
+                    "face_found": info.landmarks is not None,
+                    "ear_left": info.ear_left,
+                    "ear_right": info.ear_right,
+                    "ear": info.ear,
+                    "signal": np.nan if sig is None else sig,
+                    "state": pipe.det.state.value,
+                }
+            )
             if writer is not None:
                 writer.write(pipe.draw(frame, info))
             if progress is not None and (idx % 10 == 0):

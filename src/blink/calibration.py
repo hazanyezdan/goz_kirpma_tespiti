@@ -40,8 +40,9 @@ class Calibrator:
     `min_samples` kareyle (~0.3 s) kalibrasyon biterdi; bu kadar kısa ölçüm güvenilmez.
     """
 
-    def __init__(self, seconds: float = 3.0, ratio: float = 0.70, trim_percent: float = 20.0,
-                 min_samples: int = 10) -> None:
+    def __init__(
+        self, seconds: float = 3.0, ratio: float = 0.70, trim_percent: float = 20.0, min_samples: int = 10
+    ) -> None:
         self.seconds = seconds
         self.ratio = ratio
         self.trim_percent = trim_percent

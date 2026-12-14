@@ -19,6 +19,7 @@ import zipfile
 from pathlib import Path
 
 import _bootstrap  # noqa: F401
+
 from blink.config import DATA_DIR
 
 EYEBLINK8_URL = "https://www.blinkingmatters.com/files/upload/research/eyeblink8.zip"

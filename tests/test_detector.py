@@ -107,6 +107,7 @@ def test_invalid_n_raises():
 
 # --- Kalibrasyon -----------------------------------------------------------
 
+
 def test_robust_open_eye_ignores_blinks_and_nan():
     samples = [0.30] * 80 + [0.05] * 10 + [float("nan")] * 5
     assert robust_open_eye_ear(samples, trim_percent=20) == pytest.approx(0.30)
@@ -156,6 +157,7 @@ def _feed(det, seq, start=0):
 
 def test_reset_counts_keeps_threshold():
     from blink.detector import BlinkDetector
+
     det = BlinkDetector(DetectorConfig(calib_seconds=1.0))
     k = _feed(det, [O] * 40 + [C] * 3 + [O] * 5)
     thr = det.threshold
@@ -168,6 +170,7 @@ def test_reset_counts_keeps_threshold():
 
 def test_restart_calibration_learns_new_threshold():
     from blink.detector import BlinkDetector
+
     det = BlinkDetector(DetectorConfig(calib_seconds=1.0, threshold_ratio=0.5))
     k = _feed(det, [0.30] * 40)
     assert det.threshold == pytest.approx(0.15)

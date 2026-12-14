@@ -16,6 +16,7 @@ bir kırpma iki kez sayılmaz.
 
 from __future__ import annotations
 
+import contextlib
 import math
 from collections import deque
 from collections.abc import Sequence
@@ -34,7 +35,7 @@ class EyeState(str, Enum):
 
     OPEN = "OPEN"
     CLOSING = "CLOSING"  # eşiğin altında ama henüz N kareye ulaşmadı
-    CLOSED = "CLOSED"    # en az N kare eşiğin altında: kırpma adayı
+    CLOSED = "CLOSED"  # en az N kare eşiğin altında: kırpma adayı
 
 
 @dataclass
@@ -43,10 +44,10 @@ class Blink:
 
     blink_id: int
     start_frame: int
-    end_frame: int    # gözün kapalı görüldüğü SON kare (dahil)
+    end_frame: int  # gözün kapalı görüldüğü SON kare (dahil)
     start_time: float
     end_time: float
-    duration: float   # saniye; = end_time - start_time + 1 kare süresi
+    duration: float  # saniye; = end_time - start_time + 1 kare süresi
     long_closure: bool
 
     def to_dict(self) -> dict:
@@ -60,8 +61,9 @@ def _is_valid(ear: float | None) -> bool:
 class BlinkStateMachine:
     """Sabit bir eşikle çalışan OPEN/CLOSING/CLOSED durum makinesi."""
 
-    def __init__(self, threshold: float, consec_frames: int = 2,
-                 long_closure_s: float = 0.4, max_missing_s: float = 0.5) -> None:
+    def __init__(
+        self, threshold: float, consec_frames: int = 2, long_closure_s: float = 0.4, max_missing_s: float = 0.5
+    ) -> None:
         if consec_frames < 1:
             raise ValueError("consec_frames en az 1 olmalı")
         self.threshold = threshold
@@ -122,8 +124,11 @@ class BlinkStateMachine:
         #    Ama yüz uzun süre kaybolursa yarım kalan kırpmayı iptal ederiz;
         #    aksi hâlde kişi kadrajdan çıkıp dönünce sahte bir uzun kırpma oluşur.
         if not _is_valid(ear):
-            if (self.state != EyeState.OPEN and self._last_valid_t is not None
-                    and t - self._last_valid_t > self.max_missing_s):
+            if (
+                self.state != EyeState.OPEN
+                and self._last_valid_t is not None
+                and t - self._last_valid_t > self.max_missing_s
+            ):
                 self._reset_to_open()
             return None
         self._last_valid_t = t
@@ -191,15 +196,13 @@ class BlinkDetector:
         if self.cfg.threshold_mode == "fixed":
             self._make_sm(self.cfg.fixed_threshold)
         elif self.cfg.threshold_mode == "calibrated":
-            self.calibrator = Calibrator(self.cfg.calib_seconds, self.cfg.threshold_ratio,
-                                         self.cfg.calib_trim_percent)
+            self.calibrator = Calibrator(self.cfg.calib_seconds, self.cfg.threshold_ratio, self.cfg.calib_trim_percent)
         else:
             raise ValueError(f"Bilinmeyen eşik modu: {self.cfg.threshold_mode}")
 
     def _make_sm(self, threshold: float, keep: BlinkStateMachine | None = None) -> None:
         """Durum makinesini kurar. `keep` verilirse onun sayaçları yeni makineye taşınır."""
-        self.sm = BlinkStateMachine(threshold, self.cfg.consec_frames,
-                                    self.cfg.long_closure_s, self.cfg.max_missing_s)
+        self.sm = BlinkStateMachine(threshold, self.cfg.consec_frames, self.cfg.long_closure_s, self.cfg.max_missing_s)
         if keep is not None:
             self.sm.blink_count, self.sm.short_rejected = keep.blink_count, keep.short_rejected
             self.sm.last_blink_frames, self.sm.last_short = keep.last_blink_frames, keep.last_short
@@ -297,10 +300,8 @@ class BlinkDetector:
         if blink not in self.blinks:
             return
         self.blinks.remove(blink)
-        try:
+        with contextlib.suppress(ValueError):  # pencereden zaten düşmüş olabilir
             self._recent_ends.remove(blink.end_time)
-        except ValueError:
-            pass  # pencereden zaten düşmüş
         if self.sm is not None:
             self.sm.blink_count = max(0, self.sm.blink_count - 1)
         for i, b in enumerate(self.blinks, 1):
@@ -324,8 +325,7 @@ class BlinkDetector:
         """
         if self.cfg.threshold_mode != "calibrated":
             return
-        self.calibrator = Calibrator(self.cfg.calib_seconds, self.cfg.threshold_ratio,
-                                     self.cfg.calib_trim_percent)
+        self.calibrator = Calibrator(self.cfg.calib_seconds, self.cfg.threshold_ratio, self.cfg.calib_trim_percent)
         self._carry, self.sm = self.sm, None  # "N'den kısa" vb. sayaçlar yeni makineye taşınır
         self._buffer.clear()
 
@@ -384,8 +384,9 @@ class BlinkDetector:
         return []
 
 
-def detect_blinks(ears: Sequence[float], fps: float, cfg: DetectorConfig | None = None,
-                  frame_indices: Sequence[int] | None = None) -> list[Blink]:
+def detect_blinks(
+    ears: Sequence[float], fps: float, cfg: DetectorConfig | None = None, frame_indices: Sequence[int] | None = None
+) -> list[Blink]:
     """Kaydedilmiş bir EAR dizisi üzerinde dedektörü çalıştırır (değerlendirme için).
 
     Landmark çıkarımı pahalıdır; EAR'ı bir kez hesaplayıp farklı eşik/N

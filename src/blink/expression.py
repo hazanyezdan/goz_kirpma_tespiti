@@ -45,9 +45,9 @@ SMILE_MIN_NORM = 0.35
 LOOK_DOWN_T = 0.3
 LOOK_DOWN_MAX_DURING = 0.5
 DOWN_MIN_NORM = 0.45
-HELD_S = 0.4      # bu süreden uzun olay "ifadeyi tutma"dır (kırpma bu kadar sürmez)
-PRE_WINDOW = 15   # olaydan önce bakılan kare sayısı (30 fps'de 0.5 s)
-PRE_SKIP = 3      # olaydan hemen önceki kareler atlanır: kapanma orada başlamış olabilir
+HELD_S = 0.4  # bu süreden uzun olay "ifadeyi tutma"dır (kırpma bu kadar sürmez)
+PRE_WINDOW = 15  # olaydan önce bakılan kare sayısı (30 fps'de 0.5 s)
+PRE_SKIP = 3  # olaydan hemen önceki kareler atlanır: kapanma orada başlamış olabilir
 
 REASON_TR = {"gulumseme": "gülümseme", "asagi_bakma": "aşağı bakma"}
 
@@ -98,8 +98,7 @@ class ExpressionFilter:
         """Olayın şu ana kadarki süresi (s)."""
         return self.t_last - self.t_start if self.pre_smile is not None else 0.0
 
-    def update(self, smile: float, down: float, norm_ear: float | None, in_episode: bool,
-               t: float = 0.0) -> None:
+    def update(self, smile: float, down: float, norm_ear: float | None, in_episode: bool, t: float = 0.0) -> None:
         """Bir kareyi işler. `in_episode`: göz bu karede kapalı/kapanıyor görünüyor mu."""
         if in_episode:
             if self.pre_smile is None:

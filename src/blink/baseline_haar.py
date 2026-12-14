@@ -46,8 +46,8 @@ class HaarEyeDetector:
         gray = cv2.equalizeHist(gray)
         h, w = gray.shape
         faces = self.face_cascade.detectMultiScale(
-            gray, scaleFactor=self.cfg.scale_factor, minNeighbors=self.cfg.min_neighbors_face,
-            minSize=(w // 8, h // 8))
+            gray, scaleFactor=self.cfg.scale_factor, minNeighbors=self.cfg.min_neighbors_face, minSize=(w // 8, h // 8)
+        )
         if len(faces) == 0:
             return None, None, []
         # En büyük yüz = kameraya en yakın kişi.
@@ -55,10 +55,14 @@ class HaarEyeDetector:
         # Gözler yüzün üst kısmındadır; aramayı oraya sınırlamak burun deliklerini
         # / ağız köşelerini "göz" sanma hatasını azaltır ve hızlandırır.
         roi_h = int(fh * self.cfg.eye_region_ratio)
-        roi = gray[y:y + roi_h, x:x + fw]
+        roi = gray[y : y + roi_h, x : x + fw]
         eyes = self.eye_cascade.detectMultiScale(
-            roi, scaleFactor=self.cfg.scale_factor, minNeighbors=self.cfg.min_neighbors_eye,
-            minSize=(fw // 8, fw // 8), maxSize=(fw // 2, fw // 2))
+            roi,
+            scaleFactor=self.cfg.scale_factor,
+            minNeighbors=self.cfg.min_neighbors_eye,
+            minSize=(fw // 8, fw // 8),
+            maxSize=(fw // 2, fw // 2),
+        )
         eyes_abs = [(x + ex, y + ey, ew, eh) for ex, ey, ew, eh in eyes]
         score = min(len(eyes_abs), 2) / 2.0
         return score, (int(x), int(y), int(fw), int(fh)), eyes_abs

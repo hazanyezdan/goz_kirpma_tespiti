@@ -27,9 +27,9 @@ import argparse
 from collections import OrderedDict
 from pathlib import Path
 
+import _bootstrap  # noqa: F401
 import pandas as pd
 
-import _bootstrap  # noqa: F401
 from blink.config import DATA_DIR, ROOT_DIR
 from blink.video import video_info
 
@@ -51,7 +51,7 @@ def parse_tag_file(path: Path) -> tuple[pd.DataFrame, int, int]:
     """
     in_data = False
     frames: list[int] = []
-    blinks: "OrderedDict[int, dict]" = OrderedDict()
+    blinks: OrderedDict[int, dict] = OrderedDict()
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.strip()
         if line == "#start":
@@ -97,17 +97,24 @@ def convert(dataset_dir: Path, out_dir: Path) -> pd.DataFrame:
         df.to_csv(label_path, index=False)
 
         fps, n_frames = video_info(video)
-        rows.append({
-            "video_id": video_id,
-            "subject": SUBJECTS.get(int(tag.parent.name), f"?{tag.parent.name}"),
-            "video_path": str(video.relative_to(ROOT_DIR)),
-            "label_path": str(label_path.relative_to(ROOT_DIR)),
-            "fps": fps, "n_frames": n_frames,
-            "annot_start": a0, "annot_end": a1,
-            "n_blinks": len(df), "n_partial": int((~df["full_closure"]).sum()),
-        })
-        print(f"{video_id} ({rows[-1]['subject']}): {len(df):3d} kırpma ({rows[-1]['n_partial']} yarım), "
-              f"etiketli kareler {a0}-{a1} / {n_frames}")
+        rows.append(
+            {
+                "video_id": video_id,
+                "subject": SUBJECTS.get(int(tag.parent.name), f"?{tag.parent.name}"),
+                "video_path": str(video.relative_to(ROOT_DIR)),
+                "label_path": str(label_path.relative_to(ROOT_DIR)),
+                "fps": fps,
+                "n_frames": n_frames,
+                "annot_start": a0,
+                "annot_end": a1,
+                "n_blinks": len(df),
+                "n_partial": int((~df["full_closure"]).sum()),
+            }
+        )
+        print(
+            f"{video_id} ({rows[-1]['subject']}): {len(df):3d} kırpma ({rows[-1]['n_partial']} yarım), "
+            f"etiketli kareler {a0}-{a1} / {n_frames}"
+        )
     index = pd.DataFrame(rows)
     index.to_csv(out_dir / "index.csv", index=False)
     print(f"Toplam: {index['n_blinks'].sum()} kırpma, {index['n_partial'].sum()} yarım -> {out_dir}")

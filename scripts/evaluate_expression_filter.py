@@ -36,7 +36,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from blink.config import ROOT_DIR, DATA_DIR, RESULTS_DIR, DetectorConfig, EvalConfig, LandmarkerConfig  # noqa: E402
+from blink.config import DATA_DIR, RESULTS_DIR, ROOT_DIR, DetectorConfig, EvalConfig, LandmarkerConfig  # noqa: E402
 from blink.detector import BlinkDetector  # noqa: E402
 from blink.expression import ExpressionFilter, expression_scores  # noqa: E402
 from blink.metrics import match_blinks  # noqa: E402
@@ -89,8 +89,12 @@ class _ReplayProcessor:
 
     def process(self, frame, i: int, t: float) -> FrameInfo:
         e = self.ear[i]
-        bs = {"mouthSmileLeft": self.smile[i], "mouthSmileRight": self.smile[i],
-              "eyeLookDownLeft": self.down[i], "eyeLookDownRight": self.down[i]}
+        bs = {
+            "mouthSmileLeft": self.smile[i],
+            "mouthSmileRight": self.smile[i],
+            "eyeLookDownLeft": self.down[i],
+            "eyeLookDownRight": self.down[i],
+        }
         return FrameInfo(i, t, None, e, e, e, blendshapes=bs)
 
     def close(self) -> None:
@@ -163,8 +167,7 @@ def verdicts(feats: list[dict | None], params: dict, held_s: float) -> np.ndarra
 def prf(tp: int, fp: int, fn: int) -> dict:
     p = tp / max(tp + fp, 1)
     r = tp / max(tp + fn, 1)
-    return {"TP": tp, "FP": fp, "FN": fn, "precision": p, "recall": r,
-            "F1": 2 * p * r / max(p + r, 1e-9)}
+    return {"TP": tp, "FP": fp, "FN": fn, "precision": p, "recall": r, "F1": 2 * p * r / max(p + r, 1e-9)}
 
 
 def main() -> None:
@@ -177,28 +180,50 @@ def main() -> None:
         df = frame_signals(v.video_id, v.video_path)
         blinks, feats = blink_features(df, cfg)
         lab = pd.read_csv(ROOT_DIR / v.label_path)
-        videos.append({"video_id": v.video_id, "subject": v.subject, "blinks": blinks, "feats": feats,
-                       "gts": list(zip(lab.start_frame, lab.end_frame)),
-                       "tol": int(round(tol_s * v.fps)), "range": (v.annot_start, v.annot_end)})
+        videos.append(
+            {
+                "video_id": v.video_id,
+                "subject": v.subject,
+                "blinks": blinks,
+                "feats": feats,
+                "gts": list(zip(lab.start_frame, lab.end_frame)),
+                "tol": int(round(tol_s * v.fps)),
+                "range": (v.annot_start, v.annot_end),
+            }
+        )
 
     # Her video ve her eşik kombinasyonu için TP/FP/FN (filtre kapalı = hiçbir şey silinmez).
     combos = [dict(zip(GRID, vals)) for vals in itertools.product(*GRID.values())]
     rows = []
     for v in videos:
-        def score(drop: np.ndarray) -> tuple[int, int, int]:
+
+        def score(drop: np.ndarray, v: dict = v) -> tuple[int, int, int]:
             preds = [b for b, d in zip(v["blinks"], drop) if not d]
             m = match_blinks(preds, v["gts"], v["tol"], valid_range=v["range"])
             return m.tp, m.fp, m.fn
-        rows.append({"video_id": v["video_id"], "subject": v["subject"], "combo": -1,
-                     **dict(zip(("TP", "FP", "FN"), score(np.zeros(len(v["blinks"]), bool))))})
+
+        rows.append(
+            {
+                "video_id": v["video_id"],
+                "subject": v["subject"],
+                "combo": -1,
+                **dict(zip(("TP", "FP", "FN"), score(np.zeros(len(v["blinks"]), bool)))),
+            }
+        )
         cache: dict[bytes, tuple] = {}
         for c, params in enumerate(combos):
             drop = verdicts(v["feats"], params, cfg.long_closure_s)
             key = drop.tobytes()
             if key not in cache:
                 cache[key] = score(drop)
-            rows.append({"video_id": v["video_id"], "subject": v["subject"], "combo": c,
-                         **dict(zip(("TP", "FP", "FN"), cache[key]))})
+            rows.append(
+                {
+                    "video_id": v["video_id"],
+                    "subject": v["subject"],
+                    "combo": c,
+                    **dict(zip(("TP", "FP", "FN"), cache[key])),
+                }
+            )
     per = pd.DataFrame(rows)
     default_c = combos.index(DEFAULT_PARAMS)
 
@@ -210,18 +235,29 @@ def main() -> None:
         """Eğitimde en yüksek F1. Eşitlikte varsayılan eşikler, sonra az FN tercih edilir."""
         t = totals(train[train.combo >= 0])
         t["is_default"] = t.combo == default_c
-        return int(t.sort_values(["F1", "is_default", "FN", "combo"],
-                                 ascending=[False, False, True, True]).iloc[0].combo)
+        return int(
+            t.sort_values(["F1", "is_default", "FN", "combo"], ascending=[False, False, True, True]).iloc[0].combo
+        )
 
     summary = []
     allv = totals(per)
     off = allv[allv.combo == -1].iloc[0]
     summary.append({"değerlendirme": "Tüm veri", "filtre": "kapalı", **off.drop("combo").to_dict()})
-    summary.append({"değerlendirme": "Tüm veri", "filtre": "açık (varsayılan eşikler)",
-                    **allv[allv.combo == default_c].iloc[0].drop("combo").to_dict()})
+    summary.append(
+        {
+            "değerlendirme": "Tüm veri",
+            "filtre": "açık (varsayılan eşikler)",
+            **allv[allv.combo == default_c].iloc[0].drop("combo").to_dict(),
+        }
+    )
     best_c = pick(per)
-    summary.append({"değerlendirme": "Tüm veri", "filtre": "açık (bu veride en iyi eşikler, iyimser)",
-                    **allv[allv.combo == best_c].iloc[0].drop("combo").to_dict()})
+    summary.append(
+        {
+            "değerlendirme": "Tüm veri",
+            "filtre": "açık (bu veride en iyi eşikler, iyimser)",
+            **allv[allv.combo == best_c].iloc[0].drop("combo").to_dict(),
+        }
+    )
 
     folds = []
     for s in sorted(per.subject.unique()):
@@ -229,10 +265,17 @@ def main() -> None:
         test = per[per.subject == s]
         on = test[test.combo == c][["TP", "FP", "FN"]].sum()
         offt = test[test.combo == -1][["TP", "FP", "FN"]].sum()
-        folds.append({"test_kişi": s, **{f"kapalı_{k}": int(offt[k]) for k in ("TP", "FP", "FN")},
-                      **{f"açık_{k}": int(on[k]) for k in ("TP", "FP", "FN")},
-                      "kapalı_F1": prf(*offt)["F1"], "açık_F1": prf(*on)["F1"],
-                      "seçilen_varsayılan_mı": c == default_c, **combos[c]})
+        folds.append(
+            {
+                "test_kişi": s,
+                **{f"kapalı_{k}": int(offt[k]) for k in ("TP", "FP", "FN")},
+                **{f"açık_{k}": int(on[k]) for k in ("TP", "FP", "FN")},
+                "kapalı_F1": prf(*offt)["F1"],
+                "açık_F1": prf(*on)["F1"],
+                "seçilen_varsayılan_mı": c == default_c,
+                **combos[c],
+            }
+        )
     folds = pd.DataFrame(folds)
     for name, pre in (("kapalı", "kapalı_"), ("açık (eşikler 3 kişide seçildi)", "açık_")):
         tp, fp, fn = (int(folds[pre + k].sum()) for k in ("TP", "FP", "FN"))

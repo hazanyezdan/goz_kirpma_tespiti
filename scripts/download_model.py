@@ -12,6 +12,7 @@ import ssl
 import urllib.request
 
 import _bootstrap  # noqa: F401  (src/ yolunu ekler)
+
 from blink.config import MODEL_PATH, MODEL_URL
 
 
@@ -27,6 +28,7 @@ def download_model(force: bool = False) -> None:
     # verir. certifi (Streamlit ile birlikte kurulur) varsa onun sertifika listesi kullanılır.
     try:
         import certifi
+
         ctx = ssl.create_default_context(cafile=certifi.where())
     except ImportError:
         ctx = ssl.create_default_context()

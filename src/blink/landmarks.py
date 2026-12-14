@@ -99,7 +99,7 @@ class FaceLandmarkDetector:
         """Model kaynaklarını serbest bırakır."""
         self._landmarker.close()
 
-    def __enter__(self) -> "FaceLandmarkDetector":
+    def __enter__(self) -> FaceLandmarkDetector:
         return self
 
     def __exit__(self, *exc: object) -> None:

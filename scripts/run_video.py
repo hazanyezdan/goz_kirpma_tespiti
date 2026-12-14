@@ -17,12 +17,14 @@ import argparse
 from pathlib import Path
 
 import _bootstrap  # noqa: F401
+
 from blink.config import RESULTS_DIR, DetectorConfig, add_detector_args, detector_config_from_args
 from blink.pipeline import METHODS, analyze_video
 
 
-def process_video(video: Path, out_dir: Path, cfg: DetectorConfig, method: str = "EAR",
-                  save_video: bool = False) -> None:
+def process_video(
+    video: Path, out_dir: Path, cfg: DetectorConfig, method: str = "EAR", save_video: bool = False
+) -> None:
     """Videoyu işler; CSV'leri ve özeti out_dir'e yazar."""
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -42,8 +44,11 @@ def process_video(video: Path, out_dir: Path, cfg: DetectorConfig, method: str =
         f"Kare: {s['kare']}  fps: {res.fps:.2f}  süre: {s['süre_s']:.1f} s",
         f"Yüz bulunan kare: %{s['yüz_bulunan_%']:.1f}",
         f"Eşik modu: {cfg.threshold_mode if method == 'EAR' else 'fixed (Haar)'}  eşik: {s['eşik']:.4f}"
-        + (f"  (açık göz EAR: {s['açık_göz_EAR']:.4f})"
-           if method == "EAR" and cfg.threshold_mode == "calibrated" else ""),
+        + (
+            f"  (açık göz EAR: {s['açık_göz_EAR']:.4f})"
+            if method == "EAR" and cfg.threshold_mode == "calibrated"
+            else ""
+        ),
         f"Toplam kırpma: {s['kırpma']}",
         f"Ortalama kırpma/dk: {s['kırpma_dk']:.2f}",
         f"Ortalama kırpma süresi: {s['ort_süre_ms']:.0f} ms" if s["kırpma"] else "",

@@ -33,13 +33,21 @@ from __future__ import annotations
 import argparse
 import os
 
+import _bootstrap  # noqa: F401
 import cv2
 import numpy as np
 import pandas as pd
 
-import _bootstrap  # noqa: F401
-from blink.config import DATA_DIR, LEFT_EYE_IDX, MODEL_PATH, RESULTS_DIR, RIGHT_EYE_IDX, ROOT_DIR, \
-    DetectorConfig, EvalConfig
+from blink.config import (
+    DATA_DIR,
+    LEFT_EYE_IDX,
+    MODEL_PATH,
+    RESULTS_DIR,
+    RIGHT_EYE_IDX,
+    ROOT_DIR,
+    DetectorConfig,
+    EvalConfig,
+)
 from blink.detector import detect_blinks
 from blink.landmarks import load_model_bytes
 from blink.metrics import match_blinks
@@ -55,10 +63,19 @@ CLOSED_NORM_EAR = 0.35
 LONG_S = 0.4
 NEAR_LABEL_S = 0.5
 
-FP_LABELS = {"gulumseme": "Gülümseme", "asagi_bakma": "Aşağı bakma", "uzun_kapanma": "Uzun kapanma (etiketsiz)",
-             "etiket_kaymasi": "Etiket kayması", "diger": "Diğer"}
-FN_LABELS = {"yuz_yok": "Yüz bulunamadı", "esige_inmedi": "EAR eşiğe inmedi", "cok_kisa": "N kareden kısa",
-             "diger": "Diğer (eşleştirme)"}
+FP_LABELS = {
+    "gulumseme": "Gülümseme",
+    "asagi_bakma": "Aşağı bakma",
+    "uzun_kapanma": "Uzun kapanma (etiketsiz)",
+    "etiket_kaymasi": "Etiket kayması",
+    "diger": "Diğer",
+}
+FN_LABELS = {
+    "yuz_yok": "Yüz bulunamadı",
+    "esige_inmedi": "EAR eşiğe inmedi",
+    "cok_kisa": "N kareden kısa",
+    "diger": "Diğer (eşleştirme)",
+}
 
 
 class FaceAnalyzer:
@@ -67,10 +84,14 @@ class FaceAnalyzer:
     def __init__(self) -> None:
         import mediapipe as mp
         from mediapipe.tasks.python import BaseOptions, vision
+
         self._mp = mp
         opt = vision.FaceLandmarkerOptions(
             base_options=BaseOptions(model_asset_buffer=load_model_bytes(str(MODEL_PATH.resolve()))),
-            running_mode=vision.RunningMode.IMAGE, num_faces=1, output_face_blendshapes=True)
+            running_mode=vision.RunningMode.IMAGE,
+            num_faces=1,
+            output_face_blendshapes=True,
+        )
         self.lm = vision.FaceLandmarker.create_from_options(opt)
 
     def analyze(self, frame: np.ndarray) -> tuple[dict, np.ndarray | None]:
@@ -138,7 +159,7 @@ def montage(tiles: list[np.ndarray], cols: int, title: str) -> np.ndarray:
     h, w = tiles[0].shape[:2]
     while len(tiles) % cols:
         tiles.append(np.full((h, w, 3), 255, np.uint8))
-    rows = [np.hstack(tiles[i:i + cols]) for i in range(0, len(tiles), cols)]
+    rows = [np.hstack(tiles[i : i + cols]) for i in range(0, len(tiles), cols)]
     grid = np.vstack(rows)
     head = np.full((36, grid.shape[1], 3), 255, np.uint8)
     cv2.putText(head, title, (8, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (30, 30, 30), 1, cv2.LINE_AA)
@@ -160,16 +181,17 @@ def main(per_category: int) -> None:
             blinks = detect_blinks(ear, v.fps, cfg, sig.frame.to_numpy())
             preds = [(b.start_frame, b.end_frame) for b in blinks]
             gts = list(zip(lab.start_frame, lab.end_frame))
-            m = match_blinks(preds, gts, int(round(ecfg.tolerance_s * v.fps)),
-                             valid_range=(v.annot_start, v.annot_end))
+            m = match_blinks(preds, gts, int(round(ecfg.tolerance_s * v.fps)), valid_range=(v.annot_start, v.annot_end))
             in_blink = np.zeros(len(sig), bool)
             for a, b in gts:
-                in_blink[a:b + 1] = True
+                in_blink[a : b + 1] = True
             open_med = float(np.nanmedian(ear[~in_blink]))
             # Eşik: dedektörün kullandığı kalibre eşiği yeniden üret (ilk calib_seconds).
             from blink.calibration import robust_open_eye_ear
-            thr = cfg.threshold_ratio * robust_open_eye_ear(ear[: int(cfg.calib_seconds * v.fps)],
-                                                             cfg.calib_trim_percent)
+
+            thr = cfg.threshold_ratio * robust_open_eye_ear(
+                ear[: int(cfg.calib_seconds * v.fps)], cfg.calib_trim_percent
+            )
             matched_p = {i for i, _ in m.pairs}
             matched_g = {j for _, j in m.pairs}
             centers = np.array([(a + b) / 2 for a, b in gts])
@@ -177,7 +199,7 @@ def main(per_category: int) -> None:
             for i, (a, b) in enumerate(preds):
                 if i in matched_p or b < v.annot_start or a > v.annot_end:
                     continue
-                seg = ear[a:b + 1]
+                seg = ear[a : b + 1]
                 k = a + int(np.nanargmin(seg))
                 frame = read_frame(v.video_path, k)
                 bs, pts = analyzer.analyze(frame) if frame is not None else ({}, None)
@@ -186,16 +208,27 @@ def main(per_category: int) -> None:
                 norm = float(np.nanmin(seg)) / open_med
                 dur = (b - a + 1) / v.fps
                 near = float(np.min(np.abs(centers - (a + b) / 2)) / v.fps) if len(centers) else 1e9
-                fp_rows.append({"video_id": v.video_id, "subject": v.subject, "start_frame": a, "end_frame": b,
-                                "min_frame": k, "duration_s": round(dur, 3), "min_ear": round(float(np.nanmin(seg)), 4),
-                                "norm_ear": round(norm, 3), "mouthSmile": round(smile, 3),
-                                "eyeLookDown": round(down, 3), "nearest_label_s": round(near, 2),
-                                "category": classify_fp(smile, down, norm, dur, near)})
+                fp_rows.append(
+                    {
+                        "video_id": v.video_id,
+                        "subject": v.subject,
+                        "start_frame": a,
+                        "end_frame": b,
+                        "min_frame": k,
+                        "duration_s": round(dur, 3),
+                        "min_ear": round(float(np.nanmin(seg)), 4),
+                        "norm_ear": round(norm, 3),
+                        "mouthSmile": round(smile, 3),
+                        "eyeLookDown": round(down, 3),
+                        "nearest_label_s": round(near, 2),
+                        "category": classify_fp(smile, down, norm, dur, near),
+                    }
+                )
 
             for j, (a, b) in enumerate(gts):
                 if j in matched_g:
                     continue
-                seg = ear[a:b + 1]
+                seg = ear[a : b + 1]
                 valid = seg[~np.isnan(seg)]
                 if len(valid) == 0:
                     cat, mn, k = "yuz_yok", float("nan"), a
@@ -204,21 +237,37 @@ def main(per_category: int) -> None:
                     k = a + int(np.nanargmin(seg))
                     below = int((seg < thr).sum())
                     cat = "esige_inmedi" if mn >= thr else ("cok_kisa" if below < cfg.consec_frames else "diger")
-                fn_rows.append({"video_id": v.video_id, "subject": v.subject, "start_frame": a, "end_frame": b,
-                                "min_frame": k, "min_ear": round(mn, 4), "threshold": round(thr, 4),
-                                "norm_ear": round(mn / open_med, 3),
-                                "full_closure": bool(lab.full_closure.iloc[j]), "category": cat})
+                fn_rows.append(
+                    {
+                        "video_id": v.video_id,
+                        "subject": v.subject,
+                        "start_frame": a,
+                        "end_frame": b,
+                        "min_frame": k,
+                        "min_ear": round(mn, 4),
+                        "threshold": round(thr, 4),
+                        "norm_ear": round(mn / open_med, 3),
+                        "full_closure": bool(lab.full_closure.iloc[j]),
+                        "category": cat,
+                    }
+                )
             print(f"{v.video_id}: FP {m.fp}, FN {m.fn}", flush=True)
 
         fp, fn = pd.DataFrame(fp_rows), pd.DataFrame(fn_rows)
         fp.to_csv(OUT_DIR / "fp_list.csv", index=False)
         fn.to_csv(OUT_DIR / "fn_list.csv", index=False)
-        summ = pd.concat([
-            fp.category.value_counts().rename_axis("neden").reset_index(name="adet").assign(
-                tür="FP (yanlış alarm)", neden=lambda d: d.neden.map(FP_LABELS)),
-            fn.category.value_counts().rename_axis("neden").reset_index(name="adet").assign(
-                tür="FN (kaçırılan)", neden=lambda d: d.neden.map(FN_LABELS)),
-        ])[["tür", "neden", "adet"]]
+        summ = pd.concat(
+            [
+                fp.category.value_counts()
+                .rename_axis("neden")
+                .reset_index(name="adet")
+                .assign(tür="FP (yanlış alarm)", neden=lambda d: d.neden.map(FP_LABELS)),
+                fn.category.value_counts()
+                .rename_axis("neden")
+                .reset_index(name="adet")
+                .assign(tür="FN (kaçırılan)", neden=lambda d: d.neden.map(FN_LABELS)),
+            ]
+        )[["tür", "neden", "adet"]]
         summ["oran_%"] = (100 * summ.adet / summ.groupby("tür").adet.transform("sum")).round(1)
         summ.to_csv(OUT_DIR / "summary.csv", index=False)
         print(summ.to_string(index=False))
@@ -236,12 +285,19 @@ def main(per_category: int) -> None:
                 ref, cur = read_frame(vp, ref_idx), read_frame(vp, r.min_frame)
                 _, ref_pts = analyzer.analyze(ref)
                 _, cur_pts = analyzer.analyze(cur)
-                pair = np.hstack([
-                    label_tile(face_crop(ref, ref_pts), [f"{r.video_id} kare {ref_idx}", "1.5 s once (normal)"]),
-                    label_tile(face_crop(cur, cur_pts), [f"kare {r.min_frame}  EAR {r.min_ear:.3f}",
-                                                         f"smile {r.mouthSmile:.2f} down {r.eyeLookDown:.2f}"],
-                               (120, 120, 255)),
-                ])
+                pair = np.hstack(
+                    [
+                        label_tile(face_crop(ref, ref_pts), [f"{r.video_id} kare {ref_idx}", "1.5 s once (normal)"]),
+                        label_tile(
+                            face_crop(cur, cur_pts),
+                            [
+                                f"kare {r.min_frame}  EAR {r.min_ear:.3f}",
+                                f"smile {r.mouthSmile:.2f} down {r.eyeLookDown:.2f}",
+                            ],
+                            (120, 120, 255),
+                        ),
+                    ]
+                )
                 tiles.append(cv2.copyMakeBorder(pair, 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=(255, 255, 255)))
             n = int((fp.category == cat).sum())
             img = montage(tiles, 2, f"Yanlis alarm: {FP_LABELS[cat]} ({n} adet) - sol: normal, sag: alarm ani")
@@ -253,12 +309,20 @@ def main(per_category: int) -> None:
             vp = index.set_index("video_id").loc[r.video_id].video_path
             cur = read_frame(vp, r.min_frame)
             _, pts = analyzer.analyze(cur)
-            tiles.append(label_tile(face_crop(cur, pts), [f"{r.video_id} kare {r.min_frame}",
-                                                          f"{FN_LABELS[r.category]}",
-                                                          f"EAR {r.min_ear:.3f} esik {r.threshold:.3f}"]))
+            tiles.append(
+                label_tile(
+                    face_crop(cur, pts),
+                    [
+                        f"{r.video_id} kare {r.min_frame}",
+                        f"{FN_LABELS[r.category]}",
+                        f"EAR {r.min_ear:.3f} esik {r.threshold:.3f}",
+                    ],
+                )
+            )
         if tiles:
-            imwrite(OUT_DIR / "fn_ornekler.png",
-                        montage(tiles, 4, f"Kacirilan kirpmalar ({len(fn)} adet): en kapali kare"))
+            imwrite(
+                OUT_DIR / "fn_ornekler.png", montage(tiles, 4, f"Kacirilan kirpmalar ({len(fn)} adet): en kapali kare")
+            )
     finally:
         analyzer.close()
     print(f"Çıktılar: {OUT_DIR}")

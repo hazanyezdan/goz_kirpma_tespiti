@@ -90,12 +90,8 @@ class EvalConfig:
     # öznel olduğu için).
     tolerance_s: float = 0.2
     # Taranacak eşik oranları ve N değerleri (grid search).
-    ratios: list[float] = field(
-        default_factory=lambda: [0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85]
-    )
-    fixed_thresholds: list[float] = field(
-        default_factory=lambda: [0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.25]
-    )
+    ratios: list[float] = field(default_factory=lambda: [0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85])
+    fixed_thresholds: list[float] = field(default_factory=lambda: [0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.25])
     consec_values: list[int] = field(default_factory=lambda: [1, 2, 3, 4])
 
 

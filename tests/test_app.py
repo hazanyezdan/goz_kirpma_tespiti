@@ -33,7 +33,7 @@ from blink.config import MODEL_PATH  # noqa: E402
 from blink.video import FrameInfo  # noqa: E402
 
 APP = str(ROOT / "app.py")
-OPEN, CLOSED = 30, 5   # piksel değeri / 100 = EAR
+OPEN, CLOSED = 30, 5  # piksel değeri / 100 = EAR
 
 
 class FakeProcessor:
@@ -99,7 +99,7 @@ def _fake_webrtc_module() -> types.ModuleType:
         old, new = procs
         for v in _pattern(plan.pop("old_blinks", 0)):
             old.recv(_Frame(v))
-            new.recv(_Frame(v))           # aynı anda ikinci akış: sayılmamalı
+            new.recv(_Frame(v))  # aynı anda ikinci akış: sayılmamalı
         for v in _pattern(plan.pop("blinks", 0)):
             old.recv(_Frame(v))
         # Panel döngüsü 2 tur dönsün, sonra "durdu" görünsün.
@@ -190,20 +190,27 @@ def test_panel_matches_engine_and_buttons_reset(fake_env):
     assert eng.pipe.det.blink_count == panel_count(at) == 2
 
 
-@pytest.mark.parametrize("action", [
-    [("Eşik modu", "Kalibrasyon (kişiye özel)"), ("Eşik oranı", 0.5)],
-    [("Eşik modu", "Kalibrasyon (kişiye özel)"), ("Kalibrasyon süresi (s)", 1.0)],
-    ("Sabit eşik", 0.12), ("Ardışık kapalı kare (N)", 1),
-    ("Ardışık kapalı kare (N)", 8), ("Uzun kapanma uyarısı (s)", 1.5),
-    ("İfade filtresi (gülümseme / aşağı bakma)", True),
-    ("Algılama yöntemi", "Haar Cascade (karşılaştırma)"),
-    ("Eşik modu", "Kalibrasyon (kişiye özel)"), ("Görüntüyü aynala", False),
-], ids=lambda a: str(a))
+@pytest.mark.parametrize(
+    "action",
+    [
+        [("Eşik modu", "Kalibrasyon (kişiye özel)"), ("Eşik oranı", 0.5)],
+        [("Eşik modu", "Kalibrasyon (kişiye özel)"), ("Kalibrasyon süresi (s)", 1.0)],
+        ("Sabit eşik", 0.12),
+        ("Ardışık kapalı kare (N)", 1),
+        ("Ardışık kapalı kare (N)", 8),
+        ("Uzun kapanma uyarısı (s)", 1.5),
+        ("İfade filtresi (gülümseme / aşağı bakma)", True),
+        ("Algılama yöntemi", "Haar Cascade (karşılaştırma)"),
+        ("Eşik modu", "Kalibrasyon (kişiye özel)"),
+        ("Görüntüyü aynala", False),
+    ],
+    ids=lambda a: str(a),
+)
 def test_settings_change_while_live_does_not_crash(fake_env, action):
     at = fresh()
     fake_env.plan.update(playing=True, old_blinks=0, blinks=2)
     at.run()
-    for label, value in (action if isinstance(action, list) else [action]):
+    for label, value in action if isinstance(action, list) else [action]:
         widgets = [*at.sidebar.slider, *at.sidebar.radio, *at.sidebar.toggle, *at.sidebar.checkbox]
         w(widgets, label).set_value(value)
         at.run()
@@ -219,9 +226,14 @@ def test_opencv_fallback_without_camera_does_not_crash(fake_env, monkeypatch):
     import cv2
 
     class NoCam:
-        def __init__(self, *a): pass
-        def isOpened(self): return False
-        def release(self): pass
+        def __init__(self, *a):
+            pass
+
+        def isOpened(self):
+            return False
+
+        def release(self):
+            pass
 
     monkeypatch.setattr(cv2, "VideoCapture", NoCam)
     at = AppTest.from_file(APP, default_timeout=60).run()
@@ -240,7 +252,7 @@ def test_settings_change_keeps_panel_count_and_shows_toast(fake_env):
     fake_env.plan.update(blinks=1)
     at.run()
     assert not at.exception
-    assert panel_count(at) == engine_of(at).pipe.det.blink_count == 4     # sayaç korundu
+    assert panel_count(at) == engine_of(at).pipe.det.blink_count == 4  # sayaç korundu
     assert any("sayaç korunuyor" in t.value for t in at.toast)
     assert any("yalnızca yöntem değişince" in c.value for c in at.sidebar.caption)
 
@@ -257,4 +269,3 @@ def test_no_face_message_in_panel(fake_env, monkeypatch):
     assert not at.exception
     msgs = [x.value for x in at.warning]
     assert any("Yüzünüzü kameraya getirin" in m or "karanlık" in m for m in msgs), msgs
-

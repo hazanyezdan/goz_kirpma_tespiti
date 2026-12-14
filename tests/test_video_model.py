@@ -18,8 +18,18 @@ from blink.config import DATA_DIR, MODEL_PATH, DetectorConfig, LandmarkerConfig
 from blink.detector import BlinkDetector
 from blink.metrics import match_blinks
 from blink.pipeline import BlinkPipeline, analyze_video
-from blink.video import (FrameInfo, FrameProcessor, H264Writer, draw_overlay, extract_signals, imwrite,
-                         iter_video, open_video, video_fps, video_info)
+from blink.video import (
+    FrameInfo,
+    FrameProcessor,
+    H264Writer,
+    draw_overlay,
+    extract_signals,
+    imwrite,
+    iter_video,
+    open_video,
+    video_fps,
+    video_info,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = DATA_DIR / "labels" / "index.csv"
@@ -60,6 +70,7 @@ def eb8_clip(tmp_path_factory):
 
 # --- video yardımcıları (model gerekmez) -------------------------------------------------
 
+
 def test_open_missing_video_has_turkish_message(tmp_path):
     with pytest.raises(FileNotFoundError, match="Video bulunamadı"):
         open_video(tmp_path / "yok.mp4")
@@ -92,7 +103,7 @@ def test_h264_writer_roundtrip(tmp_path):
     p = tmp_path / "çıktı.mp4"
     w = H264Writer(p, 30)
     for i in range(10):
-        w.write(np.full((61, 81, 3), i * 20, np.uint8))     # tek sayı boyut kırpılmalı
+        w.write(np.full((61, 81, 3), i * 20, np.uint8))  # tek sayı boyut kırpılmalı
     w.close()
     assert p.stat().st_size > 0
 
@@ -114,6 +125,7 @@ def test_haar_no_face_returns_none():
 
 # --- gerçek model ----------------------------------------------------------------------
 
+
 @needs_model
 def test_frame_processor_no_face_gives_nan():
     proc = FrameProcessor(LandmarkerConfig(output_blendshapes=True), with_haar=True)
@@ -131,7 +143,7 @@ def test_pipeline_shared_processor_is_not_closed():
     pipe = BlinkPipeline(processor=proc)
     pipe.step(np.zeros((120, 160, 3), np.uint8), 0, 0.0)
     pipe.close()
-    proc.process(np.zeros((120, 160, 3), np.uint8), 1, 0.04)   # hâlâ kullanılabilir
+    proc.process(np.zeros((120, 160, 3), np.uint8), 1, 0.04)  # hâlâ kullanılabilir
     proc.close()
 
 
@@ -139,14 +151,18 @@ def test_pipeline_shared_processor_is_not_closed():
 def test_analyze_real_clip_matches_labels(eb8_clip, tmp_path):
     clip, lab = eb8_clip
     seen = []
-    res = analyze_video(clip, DetectorConfig(), out_video=tmp_path / "işaretli.mp4",
-                        progress=lambda a, b: seen.append((a, b)))
+    res = analyze_video(
+        clip, DetectorConfig(), out_video=tmp_path / "işaretli.mp4", progress=lambda a, b: seen.append((a, b))
+    )
     assert res.frames.face_found.mean() > 0.95
     assert 0.2 < res.open_ear < 0.45
-    m = match_blinks(res.blinks[["start_frame", "end_frame"]].to_numpy(),
-                     lab[["start_frame", "end_frame"]].to_numpy(), tol=round(0.2 * res.fps))
+    m = match_blinks(
+        res.blinks[["start_frame", "end_frame"]].to_numpy(),
+        lab[["start_frame", "end_frame"]].to_numpy(),
+        tol=round(0.2 * res.fps),
+    )
     assert len(lab) >= 5
-    assert m.f1 >= 0.85        # tüm eb8_09 videosunda F1 0.976 (results/per_video_best.csv)
+    assert m.f1 >= 0.85  # tüm eb8_09 videosunda F1 0.976 (results/per_video_best.csv)
     assert seen[-1][0] == len(res.frames)
     assert (tmp_path / "işaretli.mp4").stat().st_size > 0
     s = res.summary()
@@ -159,7 +175,7 @@ def test_haar_pipeline_runs_on_clip(eb8_clip, tmp_path):
     short = _write_video(tmp_path / "haar.avi", [f for i, _, f in iter_video(clip) if i < 90])
     res = analyze_video(short, DetectorConfig(), method="Haar")
     assert res.method == "Haar" and len(res.frames) == 90
-    assert res.frames.signal.notna().mean() > 0.5     # yüz çoğu karede bulunur
+    assert res.frames.signal.notna().mean() > 0.5  # yüz çoğu karede bulunur
 
 
 @needs_model

@@ -29,6 +29,7 @@ def run_sm(seq, fps=30.0, n=2, thr=0.2, **kw):
 
 # --- EAR ---------------------------------------------------------------------------
 
+
 def test_ear_all_points_identical_is_nan():
     assert math.isnan(eye_aspect_ratio(np.zeros((6, 2))))
 
@@ -41,6 +42,7 @@ def test_ear_accepts_lists_and_ints():
 def test_ear_one_degenerate_eye_uses_other():
     lm = np.zeros((478, 3))
     from blink.config import LEFT_EYE_IDX
+
     for p, (x, y) in zip(LEFT_EYE_IDX, [(0, 0), (1, 1), (2, 1), (3, 0), (2, -1), (1, -1)]):
         lm[p, :2] = (x, y)
     left, right, mean = ear_both_eyes(lm)
@@ -54,6 +56,7 @@ def test_ear_both_degenerate_mean_is_nan():
 
 # --- durum makinesi ------------------------------------------------------------------
 
+
 def test_flicker_around_threshold_is_not_counted():
     # Eşik çevresinde tek karelik iniş-çıkışlar (landmark titremesi): hiçbiri kırpma değil.
     sm, blinks = run_sm([O, C, O, C, O, C, O, C, O] * 3)
@@ -62,7 +65,7 @@ def test_flicker_around_threshold_is_not_counted():
 
 
 def test_long_closure_counted_once_and_flagged():
-    sm, blinks = run_sm([O] * 5 + [C] * 45 + [O] * 5)   # 1.5 s kapalı
+    sm, blinks = run_sm([O] * 5 + [C] * 45 + [O] * 5)  # 1.5 s kapalı
     assert len(blinks) == 1
     assert blinks[0].long_closure
     assert blinks[0].duration == pytest.approx(1.5)
@@ -87,7 +90,7 @@ def test_face_lost_mid_blink_short_gap_counts():
 def test_face_lost_mid_blink_then_returns_open_is_not_double_counted():
     seq = [O] * 5 + [C, C] + [math.nan] * 30 + [O] * 5 + [C, C, C] + [O] * 5
     _, blinks = run_sm(seq)
-    assert len(blinks) == 1          # ilki iptal (1 s yüz yok), ikincisi sayılır
+    assert len(blinks) == 1  # ilki iptal (1 s yüz yok), ikincisi sayılır
     assert blinks[0].start_frame == 42
 
 
@@ -111,13 +114,14 @@ def test_never_reopening_closure_not_counted():
 
 # --- kalibrasyon ---------------------------------------------------------------------
 
+
 def test_robust_ear_all_nan():
     assert math.isnan(robust_open_eye_ear([math.nan, math.nan]))
 
 
 def test_calibration_window_starts_when_face_appears():
     cal = Calibrator(seconds=3.0)
-    for i in range(90):                      # 3 s boyunca yüz yok
+    for i in range(90):  # 3 s boyunca yüz yok
         assert not cal.update(None, i / 30)
     assert cal.progress == 0.0
     done_at = next(i for i in range(90, 300) if cal.update(O, i / 30))
@@ -128,7 +132,7 @@ def test_calibration_window_starts_when_face_appears():
 def test_calibration_waits_for_min_samples():
     cal = Calibrator(seconds=1.0, min_samples=10)
     cal.update(O, 0.0)
-    for i in range(1, 100):                  # yüz neredeyse hiç görünmüyor
+    for i in range(1, 100):  # yüz neredeyse hiç görünmüyor
         assert not cal.update(None, i / 30)
     for i in range(100, 109):
         cal.update(O, i / 30)
@@ -136,8 +140,8 @@ def test_calibration_waits_for_min_samples():
 
 
 def test_blinks_inside_calibration_window_counted_and_threshold_unbiased():
-    cfg = DetectorConfig()                   # kalibre, 3 s, oran 0.70
-    seq = ([O] * 20 + [C] * 4) * 4 + [O] * 60     # ilk 3 s içinde 4 kırpma
+    cfg = DetectorConfig()  # kalibre, 3 s, oran 0.70
+    seq = ([O] * 20 + [C] * 4) * 4 + [O] * 60  # ilk 3 s içinde 4 kırpma
     blinks = detect_blinks(seq, 30.0, cfg)
     assert len(blinks) == 4
     det = BlinkDetector(cfg)
@@ -149,10 +153,10 @@ def test_blinks_inside_calibration_window_counted_and_threshold_unbiased():
 
 def test_calibration_buffer_is_bounded_without_face():
     det = BlinkDetector(DetectorConfig())
-    for i in range(30 * 120):                # 2 dk boş oda
+    for i in range(30 * 120):  # 2 dk boş oda
         det.update(None, i, i / 30)
     assert len(det._buffer) == 0
-    det.update(O, 0, 120.0)                  # yüz bir kez görüldü, sonra yine yok
+    det.update(O, 0, 120.0)  # yüz bir kez görüldü, sonra yine yok
     for i in range(30 * 100):
         det.update(None, i, 120 + i / 30)
     span = det._buffer[-1][2] - det._buffer[0][2]
@@ -169,6 +173,7 @@ def test_late_face_video_calibrates_on_full_window():
 
 
 # --- ayar değişimi (retune) sayacı korur ------------------------------------------------
+
 
 def _feed(det, seq, start=0):
     for i, e in enumerate(seq, start):
@@ -192,7 +197,7 @@ def test_retune_n_and_long_closure():
     det.retune(replace(det.cfg, consec_frames=5, long_closure_s=1.0))
     assert det.sm.consec_frames == 5 and det.sm.long_closure_s == 1.0
     _feed(det, [O] * 5 + [C] * 3 + [O] * 5)
-    assert det.blink_count == 0               # N=5'ten kısa
+    assert det.blink_count == 0  # N=5'ten kısa
     assert det.sm.short_rejected == 1
 
 
@@ -226,6 +231,7 @@ def test_retune_to_fixed_while_calibrating_keeps_short_counter():
 
 # --- etiket CSV'si ---------------------------------------------------------------------
 
+
 def _csv(text: str, bom: bool = False):
     return io.BytesIO(("﻿" if bom else "").encode() + text.encode("utf-8"))
 
@@ -248,14 +254,17 @@ def test_labels_blank_rows_ignored():
     assert len(df) == 2
 
 
-@pytest.mark.parametrize("text, msg", [
-    ("", "boş"),
-    ("a,b\n1,2\n", "Eksik sütun"),
-    ("start_frame,end_frame\n1,2\n1,abc\n", "3. satır"),
-    ("start_frame,end_frame\n1,2\n1.5,3\n", "tam sayı"),
-    ("start_frame,end_frame\n-1,2\n", "negatif"),
-    ("start_frame,end_frame\n1,2\n9,3\n", "büyük"),
-])
+@pytest.mark.parametrize(
+    "text, msg",
+    [
+        ("", "boş"),
+        ("a,b\n1,2\n", "Eksik sütun"),
+        ("start_frame,end_frame\n1,2\n1,abc\n", "3. satır"),
+        ("start_frame,end_frame\n1,2\n1.5,3\n", "tam sayı"),
+        ("start_frame,end_frame\n-1,2\n", "negatif"),
+        ("start_frame,end_frame\n1,2\n9,3\n", "büyük"),
+    ],
+)
 def test_labels_invalid(text, msg):
     with pytest.raises(LabelError, match=msg):
         read_labels(_csv(text))

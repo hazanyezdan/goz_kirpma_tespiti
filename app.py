@@ -59,19 +59,19 @@ PLUM, PINK, FUCHSIA = "#4A2340", "#EC6FA0", "#C9306F"
 
 def _bgr(hex_color: str) -> tuple[int, int, int]:
     h = hex_color.lstrip("#")
-    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
     return b, g, r
 
 
 # Görüntü üstü renkler (RGB onaltılık; OpenCV için BGR'ye çevrilir).
 FX = {
-    "eye_open": "#FF6FB5",      # göz konturu, açık: sıcak pembe
-    "eye_closed": "#B5174F",    # kapalı: koyu fuşya
-    "blink_glow": "#FF4FA3",    # kırpma anı parıltısı
-    "long": "#F0625D",          # uzun kapanma: yumuşak mercan
-    "skip": "#F9B48A",          # "Sayılmadı" şeridi: şeftali
-    "calib": "#B04A86",         # kalibrasyon şeridi: gül kurusu
-    "noface": "#9C6ADE",        # yüz yok: lavanta
+    "eye_open": "#FF6FB5",  # göz konturu, açık: sıcak pembe
+    "eye_closed": "#B5174F",  # kapalı: koyu fuşya
+    "blink_glow": "#FF4FA3",  # kırpma anı parıltısı
+    "long": "#F0625D",  # uzun kapanma: yumuşak mercan
+    "skip": "#F9B48A",  # "Sayılmadı" şeridi: şeftali
+    "calib": "#B04A86",  # kalibrasyon şeridi: gül kurusu
+    "noface": "#9C6ADE",  # yüz yok: lavanta
 }
 
 THEME_CSS = f"""
@@ -93,7 +93,9 @@ h1 span, h2, h3 {{ color: {PLUM}; }}
   background: #FFFFFF; border: 1px solid #F6C9DA; border-radius: 20px;
   padding: .6rem .8rem; box-shadow: 0 4px 14px rgba(214, 69, 127, .10);
 }}
-[data-testid="stMetricValue"] div {{ white-space: nowrap; overflow: visible !important; text-overflow: clip !important; }}
+[data-testid="stMetricValue"] div {{
+  white-space: nowrap; overflow: visible !important; text-overflow: clip !important;
+}}
 [data-testid="stMetricValue"] {{ color: {PLUM}; }}
 [data-testid="stExpander"] details, [data-testid="stAlertContainer"], [data-testid="stFileUploaderDropzone"] {{
   border-radius: 18px !important;
@@ -134,6 +136,7 @@ iframe[title*="streamlit_webrtc"], [data-testid="stVideo"] video, [data-testid="
 # Kenar çubuğu: ayarlar
 # =============================================================================
 
+
 @dataclass
 class Settings:
     method: str
@@ -148,62 +151,122 @@ def sidebar() -> Settings:
     sb.title("🎀 Ayarlar")
 
     sb.subheader("Yöntem")
-    method_label = sb.radio("Algılama yöntemi", ["EAR (MediaPipe)", "Haar Cascade (karşılaştırma)"],
-                            help="EAR: göz çevresindeki noktalardan gözün ne kadar açık olduğunu ölçer "
-                                 "(önerilen). Haar: eski bir yöntem, sadece karşılaştırma için.")
+    method_label = sb.radio(
+        "Algılama yöntemi",
+        ["EAR (MediaPipe)", "Haar Cascade (karşılaştırma)"],
+        help=(
+            "EAR: göz çevresindeki noktalardan gözün ne kadar açık olduğunu ölçer "
+            "(önerilen). Haar: eski bir yöntem, sadece karşılaştırma için."
+        ),
+    )
     method = "EAR" if method_label.startswith("EAR") else "Haar"
     expr_filter = sb.toggle(
-        "İfade filtresi (gülümseme / aşağı bakma)", value=False, disabled=(method == "Haar"),
-        help="Açıkken gülümseyince ya da aşağı bakınca gözün kısılması kırpma sayılmaz. "
-             "Göz tam kapanırsa yine sayılır. Sadece canlı kamerada çalışır.")
+        "İfade filtresi (gülümseme / aşağı bakma)",
+        value=False,
+        disabled=(method == "Haar"),
+        help=(
+            "Açıkken gülümseyince ya da aşağı bakınca gözün kısılması kırpma sayılmaz. "
+            "Göz tam kapanırsa yine sayılır. Sadece canlı kamerada çalışır."
+        ),
+    )
 
     sb.subheader("Eşik ayarları")
-    mode_label = sb.radio("Eşik modu", ["Kalibrasyon (kişiye özel)", "Sabit eşik"],
-                          disabled=(method == "Haar"),
-                          help="Kalibrasyon: ilk saniyelerde açık gözünüz ölçülür ve eşik size göre "
-                               "ayarlanır (önerilen). Sabit: herkese aynı eşik.")
+    mode_label = sb.radio(
+        "Eşik modu",
+        ["Kalibrasyon (kişiye özel)", "Sabit eşik"],
+        disabled=(method == "Haar"),
+        help=(
+            "Kalibrasyon: ilk saniyelerde açık gözünüz ölçülür ve eşik size göre "
+            "ayarlanır (önerilen). Sabit: herkese aynı eşik."
+        ),
+    )
     mode = "calibrated" if mode_label.startswith("Kalibrasyon") else "fixed"
-    ratio = sb.slider("Eşik oranı", 0.40, 0.90, DEFAULTS.threshold_ratio, 0.05,
-                      disabled=(method == "Haar" or mode == "fixed"),
-                      help="Göz, açık hâlinin bu oranının altına inince 'kapalı' sayılır. "
-                           "Büyütürseniz daha çok kırpma yakalanır ama yanlış alarm da artar.")
-    calib_s = sb.slider("Kalibrasyon süresi (s)", 1.0, 10.0, DEFAULTS.calib_seconds, 0.5,
-                        disabled=(method == "Haar" or mode == "fixed"),
-                        help="Başta açık gözünüzün ölçüleceği süre. Bu sürede kameraya normal bakın.")
-    fixed = sb.slider("Sabit eşik", 0.08, 0.30, DEFAULTS.fixed_threshold, 0.01,
-                      disabled=(method == "Haar" or mode == "calibrated"),
-                      help="Sabit eşik modunda kullanılır: göz açıklık değeri bunun altına "
-                           "inince göz 'kapalı' sayılır.")
-    n = sb.slider("Ardışık kapalı kare (N)", 1, 8, DEFAULTS.consec_frames,
-                  help="Kırpma sayılması için gözün en az kaç kare kapalı kalması gerektiği. "
-                       "Daha kısa kapanmalar titreme sayılır. Normal kırpma 4–8 kare sürer.")
-    long_s = sb.slider("Uzun kapanma uyarısı (s)", 0.20, 2.00, DEFAULTS.long_closure_s, 0.10, format="%.2f",
-                       help="Göz bu süreden uzun kapalı kalırsa yorgunluk uyarısı verilir.")
+    ratio = sb.slider(
+        "Eşik oranı",
+        0.40,
+        0.90,
+        DEFAULTS.threshold_ratio,
+        0.05,
+        disabled=(method == "Haar" or mode == "fixed"),
+        help=(
+            "Göz, açık hâlinin bu oranının altına inince 'kapalı' sayılır. "
+            "Büyütürseniz daha çok kırpma yakalanır ama yanlış alarm da artar."
+        ),
+    )
+    calib_s = sb.slider(
+        "Kalibrasyon süresi (s)",
+        1.0,
+        10.0,
+        DEFAULTS.calib_seconds,
+        0.5,
+        disabled=(method == "Haar" or mode == "fixed"),
+        help="Başta açık gözünüzün ölçüleceği süre. Bu sürede kameraya normal bakın.",
+    )
+    fixed = sb.slider(
+        "Sabit eşik",
+        0.08,
+        0.30,
+        DEFAULTS.fixed_threshold,
+        0.01,
+        disabled=(method == "Haar" or mode == "calibrated"),
+        help="Sabit eşik modunda kullanılır: göz açıklık değeri bunun altına inince göz 'kapalı' sayılır.",
+    )
+    n = sb.slider(
+        "Ardışık kapalı kare (N)",
+        1,
+        8,
+        DEFAULTS.consec_frames,
+        help=(
+            "Kırpma sayılması için gözün en az kaç kare kapalı kalması gerektiği. "
+            "Daha kısa kapanmalar titreme sayılır. Normal kırpma 4–8 kare sürer."
+        ),
+    )
+    long_s = sb.slider(
+        "Uzun kapanma uyarısı (s)",
+        0.20,
+        2.00,
+        DEFAULTS.long_closure_s,
+        0.10,
+        format="%.2f",
+        help="Göz bu süreden uzun kapalı kalırsa yorgunluk uyarısı verilir.",
+    )
 
-    cfg = DetectorConfig(threshold_mode=mode, fixed_threshold=fixed, threshold_ratio=ratio,
-                         calib_seconds=calib_s, consec_frames=n, long_closure_s=long_s)
+    cfg = DetectorConfig(
+        threshold_mode=mode,
+        fixed_threshold=fixed,
+        threshold_ratio=ratio,
+        calib_seconds=calib_s,
+        consec_frames=n,
+        long_closure_s=long_s,
+    )
 
     sb.subheader("Kamera")
-    source = sb.radio("Kamera kaynağı", ["Tarayıcı (önerilen)", "Bilgisayar kamerası (yedek)"],
-                      help="Tarayıcı: kamera tarayıcı üzerinden açılır. Bilgisayar kamerası: "
-                           "tarayıcıda kamera açılmazsa kamerayı doğrudan açar (uygulama kendi "
-                           "bilgisayarınızda çalışıyorsa).")
+    source = sb.radio(
+        "Kamera kaynağı",
+        ["Tarayıcı (önerilen)", "Bilgisayar kamerası (yedek)"],
+        help=(
+            "Tarayıcı: kamera tarayıcı üzerinden açılır. Bilgisayar kamerası: "
+            "tarayıcıda kamera açılmazsa kamerayı doğrudan açar (uygulama kendi "
+            "bilgisayarınızda çalışıyorsa)."
+        ),
+    )
     mirror = sb.checkbox("Görüntüyü aynala", value=True, help="Görüntüyü ayna gibi gösterir.")
-    if sb.button("🔄 Kalibrasyonu yeniden başlat", width="stretch",
-                 help="Açık gözü yeniden ölçer ve sayacı sıfırlar. Kişi, ışık ya da kamera açısı "
-                      "değişince kullanın."):
+    if sb.button(
+        "🔄 Kalibrasyonu yeniden başlat",
+        width="stretch",
+        help="Açık gözü yeniden ölçer ve sayacı sıfırlar. Kişi, ışık ya da kamera açısı değişince kullanın.",
+    ):
         st.session_state["live_cmd"] = "recalibrate"
-    if sb.button("0️⃣ Sayacı sıfırla", width="stretch",
-                 help="Kırpma sayacını sıfırlar; eşik korunur."):
+    if sb.button("0️⃣ Sayacı sıfırla", width="stretch", help="Kırpma sayacını sıfırlar; eşik korunur."):
         st.session_state["live_cmd"] = "reset"
     sb.caption("Ayar değişince sayaç korunur; yalnızca yöntem değişince sıfırlanır.")
-    return Settings(method, cfg, mirror, "webrtc" if source.startswith("Tarayıcı") else "opencv",
-                    expr_filter)
+    return Settings(method, cfg, mirror, "webrtc" if source.startswith("Tarayıcı") else "opencv", expr_filter)
 
 
 # =============================================================================
 # Canlı işleme (WebRTC ve OpenCV kaynakları ortak kullanır)
 # =============================================================================
+
 
 @dataclass
 class LiveSnapshot:
@@ -224,51 +287,54 @@ class LiveSnapshot:
     fps: float = 0.0
     history: list = field(default_factory=list)
     error: str | None = None
-    calib_remaining: float = 0.0       # kalibrasyonun bitmesine kalan süre (s)
-    since_blink: float = math.inf      # son sayılan kırpmadan bu yana geçen süre (s)
+    calib_remaining: float = 0.0  # kalibrasyonun bitmesine kalan süre (s)
+    since_blink: float = math.inf  # son sayılan kırpmadan bu yana geçen süre (s)
     expr_filter: bool = False
-    suppressed: int = 0                # ifade filtresinin saymadığı alarm sayısı
+    suppressed: int = 0  # ifade filtresinin saymadığı alarm sayısı
     since_suppressed: float = math.inf
     suppressed_reason: str = ""
-    n: int = 2                         # ayarlı N (ardışık kapalı kare)
-    last_blink_frames: int = 0         # son kırpmada göz kaç kare kapalı kaldı
-    short_rejected: int = 0            # N'ye ulaşmadığı için sayılmayan kısa kapanma sayısı
+    n: int = 2  # ayarlı N (ardışık kapalı kare)
+    last_blink_frames: int = 0  # son kırpmada göz kaç kare kapalı kaldı
+    short_rejected: int = 0  # N'ye ulaşmadığı için sayılmayan kısa kapanma sayısı
     since_short: float = math.inf
     last_short_frames: int = 0
-    no_face_s: float = 0.0             # yüz kaç saniyedir görünmüyor
-    dark: bool = False                 # görüntü çok karanlık mı (yüz bulunamayınca bakılır)
-    frame_age: float = 0.0             # son kareden bu yana geçen süre (kamera koptu mu?)
+    no_face_s: float = 0.0  # yüz kaç saniyedir görünmüyor
+    dark: bool = False  # görüntü çok karanlık mı (yüz bulunamayınca bakılır)
+    frame_age: float = 0.0  # son kareden bu yana geçen süre (kamera koptu mu?)
 
 
 # --- Kare üstü görsel geri bildirim ------------------------------------------
 # OpenCV'nin putText'i Türkçe karakter (ı, ş, ğ) çizemez; büyük ve okunaklı yazılar
 # için matplotlib ile gelen DejaVu yazı tipi PIL ile kullanılır.
 
-BLINK_FLASH_S = 0.35     # kırpma anında pembe parıltının görünme süresi
-SUPPRESS_FLASH_S = 1.0   # ifade filtresi alarm bastırınca şeftali şeridin süresi
-SHORT_FLASH_S = 0.6      # N'den kısa kapanmada şeftali şeridin süresi
-NO_FACE_WARN_S = 0.5     # yüz bu kadar süre görünmezse uyarı (tek karelik kayıplarda titremesin)
-DARK_LEVEL = 40          # ortalama parlaklık (0-255) bunun altındaysa "ortam karanlık" denir
-STALE_FRAME_S = 3.0      # bu kadar süre kare gelmezse "kamera bağlantısı koptu" denir
+BLINK_FLASH_S = 0.35  # kırpma anında pembe parıltının görünme süresi
+SUPPRESS_FLASH_S = 1.0  # ifade filtresi alarm bastırınca şeftali şeridin süresi
+SHORT_FLASH_S = 0.6  # N'den kısa kapanmada şeftali şeridin süresi
+NO_FACE_WARN_S = 0.5  # yüz bu kadar süre görünmezse uyarı (tek karelik kayıplarda titremesin)
+DARK_LEVEL = 40  # ortalama parlaklık (0-255) bunun altındaysa "ortam karanlık" denir
+STALE_FRAME_S = 3.0  # bu kadar süre kare gelmezse "kamera bağlantısı koptu" denir
 
 
 @st.cache_resource
 def _font(size: int):
     from matplotlib import font_manager
     from PIL import ImageFont
+
     try:
         return ImageFont.truetype(font_manager.findfont("DejaVu Sans:bold"), size)
     except Exception:  # yazı tipi bulunamazsa varsayılan (küçük ama çalışır)
         return ImageFont.load_default()
 
 
-def draw_banner(img: np.ndarray, text: str, sub: str = "", color: str = FX["calib"],
-                text_color: tuple = (255, 255, 255)) -> np.ndarray:
+def draw_banner(
+    img: np.ndarray, text: str, sub: str = "", color: str = FX["calib"], text_color: tuple = (255, 255, 255)
+) -> np.ndarray:
     """Karenin altına yarı saydam bir şerit ve büyük Türkçe yazı çizer.
 
     `color`: şerit rengi ("#RRGGBB"). Açık zeminli şeritte (şeftali) koyu yazı verilir.
     """
     from PIL import Image, ImageDraw
+
     h, w = img.shape[:2]
     band = int(h * (0.24 if sub else 0.16))
     overlay = img.copy()
@@ -296,6 +362,7 @@ def draw_compact_overlay(img: np.ndarray, info, pipe: BlinkPipeline) -> np.ndarr
     satırı ve video çıktıları src/blink/video.py'deki ayrıntılı çizimi kullanır.)
     """
     from PIL import Image, ImageDraw
+
     det = pipe.det
     closed = det.state == EyeState.CLOSED
     if info.landmarks is not None:
@@ -331,8 +398,9 @@ def draw_compact_overlay(img: np.ndarray, info, pipe: BlinkPipeline) -> np.ndarr
     pil = Image.fromarray(cv2.cvtColor(roi, cv2.COLOR_BGR2RGB)).convert("RGBA")
     layer = Image.new("RGBA", pil.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    d.rounded_rectangle((8, 8, 8 + bw, 8 + bh), radius=int(bh * 0.3),
-                        fill=(255, 240, 246, 215), outline=(236, 111, 160, 255), width=2)
+    d.rounded_rectangle(
+        (8, 8, 8 + bw, 8 + bh), radius=int(bh * 0.3), fill=(255, 240, 246, 215), outline=(236, 111, 160, 255), width=2
+    )
     d.text((20, 14), f"{name}: {val_txt}", font=f, fill=(*plum, 255))
     d.text((20, 14 + line), f"Durum: {state_txt}", font=f, fill=(*state_rgb, 255))
     pil = Image.alpha_composite(pil, layer).convert("RGB")
@@ -351,7 +419,7 @@ def draw_border(img: np.ndarray, color: str, thickness: int = 14) -> np.ndarray:
     alpha = _glow_mask(h, w, t)
     tint = np.array(_bgr(color), dtype=np.float32)
     out = img.copy()
-    for sl in (np.s_[:t, :], np.s_[h - t:, :], np.s_[t:h - t, :t], np.s_[t:h - t, w - t:]):
+    for sl in (np.s_[:t, :], np.s_[h - t :, :], np.s_[t : h - t, :t], np.s_[t : h - t, w - t :]):
         a = alpha[sl][..., None]
         out[sl] = (img[sl].astype(np.float32) * (1 - a) + tint * a).astype(np.uint8)
     return out
@@ -390,9 +458,9 @@ class LiveEngine:
         self.method = "EAR"
         self.mirror = True
         self.expr_filter = False
-        self._applied: tuple | None = None   # pipe'a son uygulanan (cfg, method, expr_filter)
+        self._applied: tuple | None = None  # pipe'a son uygulanan (cfg, method, expr_filter)
         self._procs: dict[tuple[bool, bool], object] = {}  # (ifade skorları, Haar) -> FrameProcessor
-        self._last_blink_t = -math.inf      # monotonic saat: son sayılan kırpma
+        self._last_blink_t = -math.inf  # monotonic saat: son sayılan kırpma
         self._last_suppressed_t = -math.inf
         self._n_suppressed_seen = 0
         self._last_short_t = -math.inf
@@ -411,8 +479,7 @@ class LiveEngine:
         self._owner_t = -math.inf
 
     # -- ayarlar ve komutlar (Streamlit thread'i) ---------------------------------
-    def configure(self, cfg: DetectorConfig, method: str, mirror: bool,
-                  expr_filter: bool = False) -> str | None:
+    def configure(self, cfg: DetectorConfig, method: str, mirror: bool, expr_filter: bool = False) -> str | None:
         """Yeni ayarları kaydeder (bir sonraki karede uygulanır).
 
         Returns:
@@ -426,10 +493,8 @@ class LiveEngine:
                 return None
             if method != old[1]:
                 return "Yöntem değişti: sayaç sıfırlandı, ölçüm baştan başlıyor."
-            if (cfg.threshold_mode != old[0].threshold_mode and cfg.threshold_mode == "calibrated"
-                    and method == "EAR"):
-                return (f"Eşik modu değişti: kalibrasyon yeniden yapılıyor ({cfg.calib_seconds:g} sn). "
-                        "Sayaç korunuyor.")
+            if cfg.threshold_mode != old[0].threshold_mode and cfg.threshold_mode == "calibrated" and method == "EAR":
+                return f"Eşik modu değişti: kalibrasyon yeniden yapılıyor ({cfg.calib_seconds:g} sn). Sayaç korunuyor."
             return "Ayar uygulandı; sayaç korunuyor."
 
     def command(self, cmd: str) -> None:
@@ -442,7 +507,8 @@ class LiveEngine:
         key = (expr_filter and method == "EAR", method == "Haar")
         if key not in self._procs:
             self._procs[key] = pipeline_mod.FrameProcessor(
-                LandmarkerConfig(output_blendshapes=key[0]), with_haar=key[1])
+                LandmarkerConfig(output_blendshapes=key[0]), with_haar=key[1]
+            )
         return self._procs[key]
 
     def _restart(self) -> None:
@@ -452,8 +518,12 @@ class LiveEngine:
         """
         if self.pipe is not None:
             self.pipe.close()
-        self.pipe = BlinkPipeline(self.cfg, self.method, expression_filter=self.expr_filter,
-                                  processor=self._processor(self.method, self.expr_filter))
+        self.pipe = BlinkPipeline(
+            self.cfg,
+            self.method,
+            expression_filter=self.expr_filter,
+            processor=self._processor(self.method, self.expr_filter),
+        )
         self._applied = (self.cfg, self.method, self.expr_filter)
         self._last_t, self._fps = None, 0.0
         self._n_suppressed_seen = self._n_short_seen = 0
@@ -488,7 +558,7 @@ class LiveEngine:
                 now = time.monotonic()
                 if source is not self._owner:
                     if now - self._owner_t < self.OWNER_TIMEOUT_S:
-                        return img          # başka bir akış zaten sayıyor
+                        return img  # başka bir akış zaten sayıyor
                     if self._owner is not None or self.pipe is None:
                         # Yeni akış (kamera yeniden başlatıldı): temiz başlangıç.
                         self._restart()
@@ -499,7 +569,7 @@ class LiveEngine:
                 if self._cmd == "reset":
                     self._reset_counts()
                 elif self._cmd == "recalibrate":
-                    self._restart()     # yeni eşik + sayaç sıfır (görüntü ve panel birlikte)
+                    self._restart()  # yeni eşik + sayaç sıfır (görüntü ve panel birlikte)
                 self._cmd = None
                 if self._last_t is not None and now > self._last_t:
                     self._fps = 0.9 * self._fps + 0.1 / (now - self._last_t)
@@ -541,30 +611,43 @@ class LiveEngine:
     def _decorate(self, img: np.ndarray, info, now: float) -> np.ndarray:
         """Demo için kare üstü geri bildirim: kalibrasyon, yüz yok, kırpma ve filtre işaretleri."""
         d = self.pipe.det
-        if info.landmarks is None and self.pipe.method == "EAR" and (
-                d.calibrating or self._no_face_s(now) >= NO_FACE_WARN_S):
+        if (
+            info.landmarks is None
+            and self.pipe.method == "EAR"
+            and (d.calibrating or self._no_face_s(now) >= NO_FACE_WARN_S)
+        ):
             if self._dark:
-                return draw_banner(img, "Ortam çok karanlık", "Işığı açın ya da yüzünüzü aydınlatın",
-                                   color=FX["noface"])
-            return draw_banner(img, "Yüzünüzü kameraya getirin", "Kameraya önden bakın",
-                               color=FX["noface"])
+                return draw_banner(
+                    img, "Ortam çok karanlık", "Işığı açın ya da yüzünüzü aydınlatın", color=FX["noface"]
+                )
+            return draw_banner(img, "Yüzünüzü kameraya getirin", "Kameraya önden bakın", color=FX["noface"])
         if d.calibrating:
             left = max(1, math.ceil(d.cfg.calib_seconds * (1 - d.calibrator.progress)))
             return draw_banner(img, f"Kameraya bakın, {left} sn", "Kalibrasyon: gözleriniz açık, normal bakın")
         if self.pipe.long_closure_active:
-            return draw_banner(draw_border(img, FX["long"], 36), "UYANIK KALIN!",
-                               "Gözler uzun süredir kapalı", color=FX["long"])
+            return draw_banner(
+                draw_border(img, FX["long"], 36), "UYANIK KALIN!", "Gözler uzun süredir kapalı", color=FX["long"]
+            )
         if now - self._last_blink_t < BLINK_FLASH_S:
             return draw_border(img, FX["blink_glow"], 40)
         if now - self._last_suppressed_t < SUPPRESS_FLASH_S and self.pipe.suppressed:
             reason = REASON_TR.get(self.pipe.suppressed[-1][1], "ifade")
-            return draw_banner(draw_border(img, FX["skip"], 24), "Sayılmadı",
-                               f"İfade filtresi: {reason}", color=FX["skip"], text_color=(90, 40, 20))
+            return draw_banner(
+                draw_border(img, FX["skip"], 24),
+                "Sayılmadı",
+                f"İfade filtresi: {reason}",
+                color=FX["skip"],
+                text_color=(90, 40, 20),
+            )
         if now - self._last_short_t < SHORT_FLASH_S and d.sm is not None and d.sm.last_short:
             k = d.sm.last_short[1]
-            return draw_banner(draw_border(img, FX["skip"], 18), "Sayılmadı",
-                               f"Göz {k} kare kapalı kaldı, N = {d.cfg.consec_frames}", color=FX["skip"],
-                               text_color=(90, 40, 20))
+            return draw_banner(
+                draw_border(img, FX["skip"], 18),
+                "Sayılmadı",
+                f"Göz {k} kare kapalı kaldı, N = {d.cfg.consec_frames}",
+                color=FX["skip"],
+                text_color=(90, 40, 20),
+            )
         return img
 
     # -- durum okuma (Streamlit thread'i) ---------------------------------------------
@@ -580,21 +663,25 @@ class LiveEngine:
                 face=info is not None and (info.landmarks is not None or self.pipe.method == "Haar"),
                 calibrating=d.calibrating,
                 calib_progress=d.calibrator.progress if d.calibrator else 1.0,
-                threshold=d.threshold, state=d.state.value, blinks=d.blink_count,
+                threshold=d.threshold,
+                state=d.state.value,
+                blinks=d.blink_count,
                 bpm=d.blinks_per_minute,
                 last_duration=d.blinks[-1].duration if d.blinks else float("nan"),
                 long_closure=self.pipe.long_closure_active,
                 long_count=sum(b.long_closure for b in d.blinks),
-                signal_name=self.pipe.signal_name, fps=self._fps,
-                history=list(self.pipe.history), error=self.error,
-                calib_remaining=(d.cfg.calib_seconds * (1 - d.calibrator.progress)
-                                 if d.calibrating and d.calibrator else 0.0),
+                signal_name=self.pipe.signal_name,
+                fps=self._fps,
+                history=list(self.pipe.history),
+                error=self.error,
+                calib_remaining=(
+                    d.cfg.calib_seconds * (1 - d.calibrator.progress) if d.calibrating and d.calibrator else 0.0
+                ),
                 since_blink=now - self._last_blink_t,
                 expr_filter=self.pipe.expr is not None,
                 suppressed=len(self.pipe.suppressed),
                 since_suppressed=now - self._last_suppressed_t,
-                suppressed_reason=(REASON_TR.get(self.pipe.suppressed[-1][1], "")
-                                   if self.pipe.suppressed else ""),
+                suppressed_reason=(REASON_TR.get(self.pipe.suppressed[-1][1], "") if self.pipe.suppressed else ""),
                 n=d.cfg.consec_frames,
                 last_blink_frames=d.sm.last_blink_frames if d.sm else 0,
                 short_rejected=d.sm.short_rejected if d.sm else 0,
@@ -610,7 +697,7 @@ class LiveEngine:
         with self.lock:
             if source is self._owner:
                 self._owner_t = -math.inf
-                self._last_t = None     # "görüntü gelmiyor" uyarısı eski akış için çıkmasın
+                self._last_t = None  # "görüntü gelmiyor" uyarısı eski akış için çıkmasın
 
     def close(self) -> None:
         """Ölçümü ve yüklü modelleri kapatır."""
@@ -634,14 +721,17 @@ def live_chart(snap: LiveSnapshot) -> alt.Chart | None:
     h = pd.DataFrame(snap.history, columns=["t", "signal", "threshold"])
     h["t"] = h["t"] - h["t"].iloc[-1]  # şimdi = 0, geçmiş negatif
     ymax = 1.1 if snap.signal_name == "Haar" else 0.45
-    base = alt.Chart(h).encode(x=alt.X("t:Q", title="zaman (s, şimdi = 0)",
-                                       scale=alt.Scale(domain=[-10, 0])))
+    base = alt.Chart(h).encode(x=alt.X("t:Q", title="zaman (s, şimdi = 0)", scale=alt.Scale(domain=[-10, 0])))
     line = base.mark_line(color=COLORS["signal"], strokeWidth=2).encode(
-        y=alt.Y("signal:Q", title=snap.signal_name, scale=alt.Scale(domain=[0, ymax])))
+        y=alt.Y("signal:Q", title=snap.signal_name, scale=alt.Scale(domain=[0, ymax]))
+    )
     layers = [line]
     if not math.isnan(snap.threshold):
-        layers.append(alt.Chart(pd.DataFrame({"y": [snap.threshold]})).mark_rule(
-            color=COLORS["threshold"], strokeDash=[6, 4], strokeWidth=2).encode(y="y:Q"))
+        layers.append(
+            alt.Chart(pd.DataFrame({"y": [snap.threshold]}))
+            .mark_rule(color=COLORS["threshold"], strokeDash=[6, 4], strokeWidth=2)
+            .encode(y="y:Q")
+        )
     return alt.layer(*layers).properties(height=220)
 
 
@@ -683,8 +773,7 @@ def render_live_panel(snap: LiveSnapshot, ph: dict) -> None:
     elif not snap.running:
         alert.info("Kamera akışı bekleniyor…")
     elif snap.frame_age > STALE_FRAME_S:
-        alert.error("📷 Kameradan görüntü gelmiyor (bağlantı koptu mu?). **Durdur**'a basıp "
-                    "kamerayı yeniden başlatın.")
+        alert.error("📷 Kameradan görüntü gelmiyor (bağlantı koptu mu?). **Durdur**'a basıp kamerayı yeniden başlatın.")
     elif snap.long_closure:
         alert.error("⚠️ **YORGUNLUK UYARISI** — gözler uzun süredir kapalı!")
     elif not snap.face and snap.dark:
@@ -692,37 +781,53 @@ def render_live_panel(snap: LiveSnapshot, ph: dict) -> None:
     elif not snap.face:
         alert.warning("🙂 **Yüzünüzü kameraya getirin.** Kameraya önden bakın.")
     elif snap.calibrating:
-        alert.info(f"👀 **Kameraya bakın, {max(1, math.ceil(snap.calib_remaining))} sn** — "
-                   "kalibrasyon: gözleriniz açık, normal bakın.")
+        alert.info(
+            f"👀 **Kameraya bakın, {max(1, math.ceil(snap.calib_remaining))} sn** — "
+            "kalibrasyon: gözleriniz açık, normal bakın."
+        )
     elif snap.since_suppressed < 1.5:
         alert.warning(f"😊 İfade filtresi: **{snap.suppressed_reason}** algılandı, kırpma sayılmadı.")
     elif snap.since_short < 1.5:
-        alert.warning(f"Kısa kapanma: göz **{snap.last_short_frames} kare** kapalı kaldı, "
-                      f"**N = {snap.n}** olduğu için kırpma sayılmadı.")
+        alert.warning(
+            f"Kısa kapanma: göz **{snap.last_short_frames} kare** kapalı kaldı, "
+            f"**N = {snap.n}** olduğu için kırpma sayılmadı."
+        )
     else:
         alert.success(f"Durum: **{'KAPALI' if snap.state == 'CLOSED' else 'AÇIK'}**")
 
     m = ph["metrics"].container()
-    m.markdown(blink_counter_html(snap.blinks, snap.since_blink < 0.8, fmt(snap.bpm)),
-               unsafe_allow_html=True)
+    m.markdown(blink_counter_html(snap.blinks, snap.since_blink < 0.8, fmt(snap.bpm)), unsafe_allow_html=True)
     c3, c4 = m.columns(2)
-    c3.metric("Son kırpma süresi", f"{fmt(snap.last_duration * 1000, '.0f')} ms"
-              if not math.isnan(snap.last_duration) else "—",
-              help="Gözün kapalı kaldığı süre. Normal kırpma 100–400 ms.")
+    c3.metric(
+        "Son kırpma süresi",
+        f"{fmt(snap.last_duration * 1000, '.0f')} ms" if not math.isnan(snap.last_duration) else "—",
+        help="Gözün kapalı kaldığı süre. Normal kırpma 100–400 ms.",
+    )
     c4.metric("Uzun kapanma", snap.long_count, help="Uzun kapanma uyarısı süresini aşan kapanmalar.")
     c5, c6 = m.columns(2)
-    c5.metric(f"Son kırpma (N = {snap.n})",
-              f"{snap.last_blink_frames} kare" if snap.blinks else "—",
-              help="Son sayılan kırpmada göz kaç kare art arda kapalı kaldı. "
-                   "Sayılması için en az N kare gerekir.")
-    c6.metric("N'den kısa, sayılmadı", snap.short_rejected,
-              help="Göz kapanıp N kareye ulaşmadan açıldığı için kırpma sayılmayan kısa kapanmalar "
-                   "(titreme ya da çok hızlı kırpma). N'yi büyütünce bu sayı artar.")
+    c5.metric(
+        f"Son kırpma (N = {snap.n})",
+        f"{snap.last_blink_frames} kare" if snap.blinks else "—",
+        help="Son sayılan kırpmada göz kaç kare art arda kapalı kaldı. Sayılması için en az N kare gerekir.",
+    )
+    c6.metric(
+        "N'den kısa, sayılmadı",
+        snap.short_rejected,
+        help=(
+            "Göz kapanıp N kareye ulaşmadan açıldığı için kırpma sayılmayan kısa kapanmalar "
+            "(titreme ya da çok hızlı kırpma). N'yi büyütünce bu sayı artar."
+        ),
+    )
     calib = ("devam ediyor %" + f"{snap.calib_progress * 100:.0f}") if snap.calibrating else "tamam"
-    extra = (f" · ifade filtresi: **açık** ({snap.suppressed} alarm sayılmadı)" if snap.expr_filter
-             else " · ifade filtresi: kapalı")
-    m.caption(f"Kalibrasyon: **{calib}** · eşik: **{fmt(snap.threshold, '.3f')}** · "
-              f"{snap.signal_name} · {snap.fps:.0f} fps{extra}")
+    extra = (
+        f" · ifade filtresi: **açık** ({snap.suppressed} alarm sayılmadı)"
+        if snap.expr_filter
+        else " · ifade filtresi: kapalı"
+    )
+    m.caption(
+        f"Kalibrasyon: **{calib}** · eşik: **{fmt(snap.threshold, '.3f')}** · "
+        f"{snap.signal_name} · {snap.fps:.0f} fps{extra}"
+    )
     chart = live_chart(snap)
     if chart is not None:
         ph["chart"].altair_chart(chart, width="stretch")
@@ -785,8 +890,10 @@ def tab_live(s: Settings) -> None:
         try:
             from streamlit_webrtc import VideoProcessorBase, WebRtcMode, webrtc_streamer
         except ImportError:
-            st.warning("`streamlit-webrtc` kurulu değil; kenar çubuğundan **Bilgisayar kamerası (yedek)** "
-                       "seçeneğini kullanın ya da `pip install streamlit-webrtc` çalıştırın.")
+            st.warning(
+                "`streamlit-webrtc` kurulu değil; kenar çubuğundan **Bilgisayar kamerası (yedek)** "
+                "seçeneğini kullanın ya da `pip install streamlit-webrtc` çalıştırın."
+            )
             return
 
         # Oturum başına TEK motor: işleyici (Processor) kaç kez kurulursa kurulsun
@@ -802,6 +909,7 @@ def tab_live(s: Settings) -> None:
 
             def recv(self, frame):
                 import av
+
                 img = self.engine.process(frame.to_ndarray(format="bgr24"), source=self)
                 return av.VideoFrame.from_ndarray(img, format="bgr24")
 
@@ -810,28 +918,36 @@ def tab_live(s: Settings) -> None:
 
         with left:
             ctx = webrtc_streamer(
-                key="blink-live", mode=WebRtcMode.SENDRECV,
+                key="blink-live",
+                mode=WebRtcMode.SENDRECV,
                 video_processor_factory=Processor,
                 media_stream_constraints={"video": {"width": 640, "height": 480}, "audio": False},
-                rtc_configuration=rtc_configuration(), async_processing=True,
+                rtc_configuration=rtc_configuration(),
+                async_processing=True,
                 translations={
-                    "start": "▶ Kamerayı başlat", "stop": "■ Durdur", "select_device": "Kamera seç",
-                    "media_api_not_available":
+                    "start": "▶ Kamerayı başlat",
+                    "stop": "■ Durdur",
+                    "select_device": "Kamera seç",
+                    "media_api_not_available": (
                         "Bu tarayıcı kameraya erişemiyor. Sayfayı http://localhost:8501 adresinden "
                         "açın (başka bir IP adresinden açılınca kamera çalışmaz) ya da Chrome / Edge / "
-                        "Safari'nin güncel sürümünü kullanın.",
-                    "device_ask_permission":
-                        "Tarayıcı kamera izni istiyor: açılan pencerede “İzin ver”e tıklayın.",
-                    "device_not_available":
+                        "Safari'nin güncel sürümünü kullanın."
+                    ),
+                    "device_ask_permission": "Tarayıcı kamera izni istiyor: açılan pencerede “İzin ver”e tıklayın.",
+                    "device_not_available": (
                         "Kamera bulunamadı. Kamera takılı mı? Başka bir uygulama (Zoom, Teams) "
-                        "kullanıyorsa kapatıp tekrar deneyin.",
-                    "device_access_denied":
+                        "kullanıyorsa kapatıp tekrar deneyin."
+                    ),
+                    "device_access_denied": (
                         "Kamera izni reddedildi. Adres çubuğundaki kamera / kilit simgesinden "
-                        "“İzin ver”i seçip sayfayı yenileyin. Ayrıntılar aşağıda.",
+                        "“İzin ver”i seçip sayfayı yenileyin. Ayrıntılar aşağıda."
+                    ),
                 },
             )
-            st.caption("**Kamerayı başlat**'a basın; tarayıcı kamera izni isteyecek. "
-                       "İlk 3 saniye kalibrasyon: kameraya normal bakın.")
+            st.caption(
+                "**Kamerayı başlat**'a basın; tarayıcı kamera izni isteyecek. "
+                "İlk 3 saniye kalibrasyon: kameraya normal bakın."
+            )
             with st.expander("📷 Kamera açılmıyor mu?"):
                 st.markdown(CAMERA_HELP)
         engine = shared if ctx.video_processor is not None else None
@@ -842,16 +958,21 @@ def tab_live(s: Settings) -> None:
                 # her st çağrısında bu kontrol edildiği için döngü hemen kesilir. Kurulamazsa
                 # ~10 sn sonra yardım gösterilir.
                 for i in range(40):
-                    ph["alert"].info("Kameraya bağlanılıyor… Tarayıcı izin isterse **İzin ver**'e "
-                                     f"tıklayın. {'.' * (i % 4)}")
+                    ph["alert"].info(
+                        f"Kameraya bağlanılıyor… Tarayıcı izin isterse **İzin ver**'e tıklayın. {'.' * (i % 4)}"
+                    )
                     time.sleep(0.25)
-                ph["alert"].error("Kamera bağlantısı kurulamadı. Tarayıcının kamera iznini kontrol "
-                                  "edin ve aşağıdaki **Kamera açılmıyor mu?** adımlarını deneyin. "
-                                  "Olmazsa kenar çubuğundan **Bilgisayar kamerası (yedek)** seçin.")
+                ph["alert"].error(
+                    "Kamera bağlantısı kurulamadı. Tarayıcının kamera iznini kontrol "
+                    "edin ve aşağıdaki **Kamera açılmıyor mu?** adımlarını deneyin. "
+                    "Olmazsa kenar çubuğundan **Bilgisayar kamerası (yedek)** seçin."
+                )
             else:
-                ph["alert"].info("Kamera kapalı. Soldaki **▶ Kamerayı başlat** butonuna basın. "
-                                 "Basınca kırmızı bir hata çıkarsa soldaki **📷 Kamera açılmıyor mu?** "
-                                 "bölümünde Türkçe açıklaması ve çözümü var.")
+                ph["alert"].info(
+                    "Kamera kapalı. Soldaki **▶ Kamerayı başlat** butonuna basın. "
+                    "Basınca kırmızı bir hata çıkarsa soldaki **📷 Kamera açılmıyor mu?** "
+                    "bölümünde Türkçe açıklaması ve çözümü var."
+                )
             return
         if cmd := st.session_state.pop("live_cmd", None):
             engine.command(cmd)
@@ -864,9 +985,11 @@ def tab_live(s: Settings) -> None:
                 # Bağlantı var ama kare gelmiyor: kamera başka uygulamada ya da izin yarım kaldı.
                 snap.error = None
                 render_live_panel(snap, ph)
-                ph["alert"].error("Kameradan görüntü gelmiyor. Kamera başka bir uygulamada açık "
-                                  "olabilir ya da izin verilmemiş olabilir. **Durdur**'a basıp "
-                                  "aşağıdaki adımları deneyin.")
+                ph["alert"].error(
+                    "Kameradan görüntü gelmiyor. Kamera başka bir uygulamada açık "
+                    "olabilir ya da izin verilmemiş olabilir. **Durdur**'a basıp "
+                    "aşağıdaki adımları deneyin."
+                )
             else:
                 render_live_panel(snap, ph)
             time.sleep(0.25)
@@ -918,6 +1041,7 @@ def tab_live(s: Settings) -> None:
 # Video analizi
 # =============================================================================
 
+
 def clean_old_files(folder: Path, max_age_s: float = 24 * 3600) -> None:
     """Yüklenen ve işaretlenen geçici videolardan 1 günden eski olanları siler (disk dolmasın)."""
     now = time.time()
@@ -942,25 +1066,51 @@ def signal_chart(res: VideoAnalysis, labels: pd.DataFrame | None) -> alt.Chart:
     """EAR-zaman grafiği: tespitler (pembe) ve etiketler (şeftali) işaretli, yakınlaştırılabilir."""
     f = res.frames[["time", "signal"]].copy()
     name = "EAR" if res.method == "EAR" else "Haar skoru"
-    ymax = 1.1 if res.method == "Haar" else max(0.45, float(np.nanmax(f.signal)) * 1.05 if f.signal.notna().any() else 0.45)
+    if res.method == "Haar":
+        ymax = 1.1
+    else:
+        ymax = max(0.45, float(np.nanmax(f.signal)) * 1.05) if f.signal.notna().any() else 0.45
     zoom = alt.selection_interval(bind="scales", encodings=["x"])
     layers = []
     if labels is not None and len(labels):
         lab = pd.DataFrame({"start": labels.start_frame / res.fps, "end": (labels.end_frame + 1) / res.fps})
-        layers.append(alt.Chart(lab).mark_rect(color=COLORS["label"], opacity=0.5).encode(
-            x="start:Q", x2="end:Q", tooltip=[alt.Tooltip("start:Q", title="etiket başı (s)", format=".2f")]))
+        layers.append(
+            alt.Chart(lab)
+            .mark_rect(color=COLORS["label"], opacity=0.5)
+            .encode(x="start:Q", x2="end:Q", tooltip=[alt.Tooltip("start:Q", title="etiket başı (s)", format=".2f")])
+        )
     if len(res.blinks):
         b = res.blinks.assign(end=res.blinks.end_time + 1 / res.fps)
-        layers.append(alt.Chart(b).mark_rect(color=COLORS["pred"], opacity=0.8).encode(
-            x="start_time:Q", x2="end:Q", y=alt.datum(0), y2=alt.datum(ymax * 0.05),
-            tooltip=["blink_id", alt.Tooltip("start_time:Q", format=".2f"),
-                     alt.Tooltip("duration:Q", title="süre (s)", format=".3f")]))
-    layers.append(alt.Chart(f).mark_line(color=COLORS["signal"], strokeWidth=1).encode(
-        x=alt.X("time:Q", title="zaman (s) — fare tekerleği ile yakınlaştır, sürükle"),
-        y=alt.Y("signal:Q", title=name, scale=alt.Scale(domain=[0, ymax]))).add_params(zoom))
+        layers.append(
+            alt.Chart(b)
+            .mark_rect(color=COLORS["pred"], opacity=0.8)
+            .encode(
+                x="start_time:Q",
+                x2="end:Q",
+                y=alt.datum(0),
+                y2=alt.datum(ymax * 0.05),
+                tooltip=[
+                    "blink_id",
+                    alt.Tooltip("start_time:Q", format=".2f"),
+                    alt.Tooltip("duration:Q", title="süre (s)", format=".3f"),
+                ],
+            )
+        )
+    layers.append(
+        alt.Chart(f)
+        .mark_line(color=COLORS["signal"], strokeWidth=1)
+        .encode(
+            x=alt.X("time:Q", title="zaman (s) — fare tekerleği ile yakınlaştır, sürükle"),
+            y=alt.Y("signal:Q", title=name, scale=alt.Scale(domain=[0, ymax])),
+        )
+        .add_params(zoom)
+    )
     if not math.isnan(res.threshold):
-        layers.append(alt.Chart(pd.DataFrame({"y": [res.threshold]})).mark_rule(
-            color=COLORS["threshold"], strokeDash=[6, 4]).encode(y="y:Q"))
+        layers.append(
+            alt.Chart(pd.DataFrame({"y": [res.threshold]}))
+            .mark_rule(color=COLORS["threshold"], strokeDash=[6, 4])
+            .encode(y="y:Q")
+        )
     return alt.layer(*layers).properties(height=320)
 
 
@@ -980,8 +1130,7 @@ def tab_video(s: Settings) -> None:
 
     if src == "Video yükle":
         up = c1.file_uploader("Video (mp4, avi, mov, mkv, webm)", type=["mp4", "avi", "mov", "mkv", "webm"])
-        lab_up = c2.file_uploader("İsteğe bağlı: etiket CSV'si (blink_id, start_frame, end_frame)",
-                                  type=["csv"])
+        lab_up = c2.file_uploader("İsteğe bağlı: etiket CSV'si (blink_id, start_frame, end_frame)", type=["csv"])
         if up is not None:
             data = up.getvalue()
             digest = hashlib.md5(data).hexdigest()[:12]
@@ -995,15 +1144,17 @@ def tab_video(s: Settings) -> None:
             except LabelError as e:
                 c2.error(f"Etiket dosyası kullanılamadı: {e} Analiz etiketsiz yapılacak.")
     else:
-        vid = c1.selectbox("Video", samples.video_id,
-                           format_func=lambda v: f"{v} ({int(samples.set_index('video_id').loc[v, 'n_blinks'])} etiketli kırpma)")
+        n_blinks = samples.set_index("video_id").n_blinks
+        vid = c1.selectbox("Video", samples.video_id, format_func=lambda v: f"{v} ({int(n_blinks[v])} etiketli kırpma)")
         row = samples.set_index("video_id").loc[vid]
         video_path, name = ROOT / row.video_path, vid
         labels = pd.read_csv(ROOT / row.label_path)
         # Etiketleme her videoda kare 0'dan başlamıyor; etiketsiz bölge değerlendirilmez.
         valid_range = (int(row.annot_start), int(row.annot_end))
-        c2.info(f"Etiketler otomatik yüklendi ({len(labels)} kırpma, etiketli kareler "
-                f"{valid_range[0]}–{valid_range[1]}). Uzun video: işlem birkaç dakika sürebilir.")
+        c2.info(
+            f"Etiketler otomatik yüklendi ({len(labels)} kırpma, etiketli kareler "
+            f"{valid_range[0]}–{valid_range[1]}). Uzun video: işlem birkaç dakika sürebilir."
+        )
 
     make_video = c1.checkbox("İşaretli çıktı video üret", value=True)
     if video_path is None:
@@ -1019,15 +1170,19 @@ def tab_video(s: Settings) -> None:
         def progress(done: int, total: int) -> None:
             el = time.time() - t0
             eta = el / max(done, 1) * (total - done)
-            bar.progress(min(done / max(total, 1), 1.0),
-                         text=f"İşleniyor… {done}/{total} kare · {done / max(el, 1e-6):.0f} kare/s · "
-                              f"kalan ~{eta:.0f} s")
+            bar.progress(
+                min(done / max(total, 1), 1.0),
+                text=f"İşleniyor… {done}/{total} kare · {done / max(el, 1e-6):.0f} kare/s · kalan ~{eta:.0f} s",
+            )
+
         try:
             res = analyze_video(video_path, s.cfg, s.method, out_video if make_video else None, progress)
         except OSError:
             bar.empty()
-            st.error(f"**{name}** açılamadı: dosya bozuk ya da desteklenmeyen bir biçimde olabilir. "
-                     "Başka bir video deneyin (mp4 / H.264 önerilir).")
+            st.error(
+                f"**{name}** açılamadı: dosya bozuk ya da desteklenmeyen bir biçimde olabilir. "
+                "Başka bir video deneyin (mp4 / H.264 önerilir)."
+            )
             return
         except Exception as e:  # beklenmeyen hata: uygulama çökmesin, kısa bilgi verilsin
             bar.empty()
@@ -1044,8 +1199,13 @@ def tab_video(s: Settings) -> None:
     show_video_result(res, out_video, name, labels, valid_range)
 
 
-def show_video_result(res: VideoAnalysis, out_video: Path | None, name: str,
-                      labels: pd.DataFrame | None, valid_range: tuple[int, int] | None) -> None:
+def show_video_result(
+    res: VideoAnalysis,
+    out_video: Path | None,
+    name: str,
+    labels: pd.DataFrame | None,
+    valid_range: tuple[int, int] | None,
+) -> None:
     s = res.summary()
     if s["kare"] == 0:
         st.error("Videodan hiç kare okunamadı.")
@@ -1068,14 +1228,25 @@ def show_video_result(res: VideoAnalysis, out_video: Path | None, name: str,
         m = match_blinks(preds, gts, int(round(tol_s * res.fps)), valid_range=valid_range)
         st.markdown("##### Etiketlere göre başarı")
         mc = st.columns(6)
-        for c, (k, v) in zip(mc, [("Precision", f"{m.precision:.3f}"), ("Recall", f"{m.recall:.3f}"),
-                                  ("F1", f"{m.f1:.3f}"), ("TP", m.tp), ("FP", m.fp), ("FN", m.fn)]):
+        for c, (k, v) in zip(
+            mc,
+            [
+                ("Precision", f"{m.precision:.3f}"),
+                ("Recall", f"{m.recall:.3f}"),
+                ("F1", f"{m.f1:.3f}"),
+                ("TP", m.tp),
+                ("FP", m.fp),
+                ("FN", m.fn),
+            ],
+        ):
             c.metric(k, v)
 
     st.markdown("##### EAR – zaman")
     st.altair_chart(signal_chart(res, labels), width="stretch")
-    st.caption("Mürdüm: sinyal · mercan kesikli: eşik · pembe: tespit edilen kırpma"
-               + (" · şeftali: etiketli kırpma" if labels is not None else ""))
+    st.caption(
+        "Mürdüm: sinyal · mercan kesikli: eşik · pembe: tespit edilen kırpma"
+        + (" · şeftali: etiketli kırpma" if labels is not None else "")
+    )
 
     c1, c2 = st.columns([3, 2], gap="large")
     with c1:
@@ -1083,8 +1254,9 @@ def show_video_result(res: VideoAnalysis, out_video: Path | None, name: str,
         st.dataframe(res.blinks.round(3), width="stretch", height=300, hide_index=True)
         d1, d2, d3 = st.columns(3)
         d1.download_button("⬇️ blinks.csv", res.blinks.round(4).to_csv(index=False), "blinks.csv", "text/csv")
-        d2.download_button("⬇️ frame_ear.csv", res.frames.to_csv(index=False, float_format="%.5f"),
-                           "frame_ear.csv", "text/csv")
+        d2.download_button(
+            "⬇️ frame_ear.csv", res.frames.to_csv(index=False, float_format="%.5f"), "frame_ear.csv", "text/csv"
+        )
         if out_video is not None and Path(out_video).exists():
             d3.download_button("⬇️ işaretli video", Path(out_video).read_bytes(), "annotated.mp4", "video/mp4")
     with c2:
@@ -1096,6 +1268,7 @@ def show_video_result(res: VideoAnalysis, out_video: Path | None, name: str,
 # =============================================================================
 # Ana sayfa
 # =============================================================================
+
 
 def main() -> None:
     st.markdown(THEME_CSS, unsafe_allow_html=True)

@@ -28,7 +28,7 @@ import blink.pipeline as pipeline_mod  # noqa: E402
 from blink.config import DetectorConfig  # noqa: E402
 from blink.video import FrameInfo  # noqa: E402
 
-OPEN, CLOSED = 30, 5          # piksel değeri -> EAR 0.30 / 0.05
+OPEN, CLOSED = 30, 5  # piksel değeri -> EAR 0.30 / 0.05
 FPS = 30.0
 
 
@@ -37,7 +37,7 @@ def _load_app():
         return sys.modules["app"]
     spec = importlib.util.spec_from_file_location("app", ROOT / "app.py")
     mod = importlib.util.module_from_spec(spec)
-    sys.modules["app"] = mod      # dataclass'lar modülü sys.modules'ta arar
+    sys.modules["app"] = mod  # dataclass'lar modülü sys.modules'ta arar
     spec.loader.exec_module(mod)
     return mod
 
@@ -119,7 +119,7 @@ def test_two_streams_do_not_double_count(env):
         clock.t += 1 / FPS
         eng.process(frame(v), source=a)
         raw = frame(v)
-        out_b = eng.process(raw, source=b)        # sahibi olmayan akış: işlenmeden döner
+        out_b = eng.process(raw, source=b)  # sahibi olmayan akış: işlenmeden döner
         assert out_b is raw
         assert_in_sync(eng)
     assert eng.snapshot().blinks == 4
@@ -132,9 +132,9 @@ def test_new_stream_takes_over_after_old_stops(env):
     a, b = object(), object()
     feed(eng, clock, blinks(3), source=a)
     assert eng.snapshot().blinks == 3
-    eng.release(a)                                  # kamera durduruldu
+    eng.release(a)  # kamera durduruldu
     feed(eng, clock, blinks(2), source=b, check=lambda: assert_in_sync(eng))
-    assert eng.snapshot().blinks == 2               # yeni akış temiz başlar
+    assert eng.snapshot().blinks == 2  # yeni akış temiz başlar
 
 
 def test_reset_zeroes_counter_and_keeps_threshold(env):
@@ -181,17 +181,20 @@ def test_short_closures_are_counted_separately(env):
     assert eng.snapshot().short_rejected == 0
 
 
-@pytest.mark.parametrize("change", [
-    dict(cfg=replace(FIXED, fixed_threshold=0.10)),
-    dict(cfg=replace(FIXED, consec_frames=1)),
-    dict(cfg=replace(FIXED, consec_frames=8)),
-    dict(cfg=replace(FIXED, long_closure_s=1.5)),
-    dict(cfg=CALIB),
-    dict(cfg=replace(CALIB, threshold_ratio=0.5)),
-    dict(expr_filter=True),
-    dict(method="Haar"),
-    dict(mirror=False),
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        dict(cfg=replace(FIXED, fixed_threshold=0.10)),
+        dict(cfg=replace(FIXED, consec_frames=1)),
+        dict(cfg=replace(FIXED, consec_frames=8)),
+        dict(cfg=replace(FIXED, long_closure_s=1.5)),
+        dict(cfg=CALIB),
+        dict(cfg=replace(CALIB, threshold_ratio=0.5)),
+        dict(expr_filter=True),
+        dict(method="Haar"),
+        dict(mirror=False),
+    ],
+)
 def test_settings_change_mid_stream_does_not_crash(env, change):
     app, clock = env
     eng = app.LiveEngine()
@@ -199,8 +202,7 @@ def test_settings_change_mid_stream_does_not_crash(env, change):
     eng.configure(**base)
     feed(eng, clock, blinks(2))
     eng.configure(**{**base, **change})
-    out = feed(eng, clock, [OPEN] * 40 + blinks(2) + [CLOSED] * 30 + [OPEN] * 5,
-               check=lambda: assert_in_sync(eng))
+    out = feed(eng, clock, [OPEN] * 40 + blinks(2) + [CLOSED] * 30 + [OPEN] * 5, check=lambda: assert_in_sync(eng))
     assert out[-1].shape == (120, 160, 3) and out[-1].dtype == np.uint8
     snap = eng.snapshot()
     assert snap.error is None and snap.running
@@ -224,11 +226,15 @@ def test_overlay_drawing_survives_no_face(env):
 
 # --- ayar değişimi: sayaç yalnızca gerekince sıfırlanır --------------------------------
 
-@pytest.mark.parametrize("cfg", [
-    replace(FIXED, fixed_threshold=0.12),
-    replace(FIXED, consec_frames=3),
-    replace(FIXED, long_closure_s=1.0),
-])
+
+@pytest.mark.parametrize(
+    "cfg",
+    [
+        replace(FIXED, fixed_threshold=0.12),
+        replace(FIXED, consec_frames=3),
+        replace(FIXED, long_closure_s=1.0),
+    ],
+)
 def test_settings_change_keeps_counter(env, cfg):
     app, clock = env
     eng = app.LiveEngine()
@@ -278,10 +284,10 @@ def test_method_change_resets_counter_and_says_so(env):
 def test_no_message_before_camera_or_without_change(env):
     app, clock = env
     eng = app.LiveEngine()
-    assert eng.configure(FIXED, "EAR", mirror=False) is None     # kamera henüz açık değil
+    assert eng.configure(FIXED, "EAR", mirror=False) is None  # kamera henüz açık değil
     feed(eng, clock, [OPEN])
-    assert eng.configure(FIXED, "EAR", mirror=False) is None     # değişiklik yok
-    assert eng.configure(FIXED, "EAR", mirror=True) is None      # aynalama sayacı etkilemez
+    assert eng.configure(FIXED, "EAR", mirror=False) is None  # değişiklik yok
+    assert eng.configure(FIXED, "EAR", mirror=True) is None  # aynalama sayacı etkilemez
 
 
 def test_model_loaded_once_per_kind(env, monkeypatch):
@@ -307,12 +313,13 @@ def test_model_loaded_once_per_kind(env, monkeypatch):
     feed(eng, clock, [OPEN] * 5)
     eng.configure(CALIB, "EAR", mirror=False)
     feed(eng, clock, [OPEN] * 5)
-    assert made == [False, True]           # EAR ve Haar işlemcisi birer kez
+    assert made == [False, True]  # EAR ve Haar işlemcisi birer kez
     eng.close()
     assert eng.pipe is None and not eng._procs
 
 
 # --- yüz yok / karanlık / kamera koptu ---------------------------------------------------
+
 
 class WithFace(FakeProcessor):
     """Yüz bulunmuş gibi davranır (sahte landmark dizisi)."""
@@ -336,12 +343,12 @@ def test_no_face_and_dark_reported(env, monkeypatch):
         pass
 
     eng.pipe.proc = Lost()
-    feed(eng, clock, [OPEN] * 30)                      # 1 sn yüz yok, kare koyu (değer 30)
+    feed(eng, clock, [OPEN] * 30)  # 1 sn yüz yok, kare koyu (değer 30)
     snap = eng.snapshot()
     assert not snap.face and snap.no_face_s == pytest.approx(1.0, abs=0.05)
-    assert snap.dark                                   # 30 < DARK_LEVEL(40): karanlık sayılır
+    assert snap.dark  # 30 < DARK_LEVEL(40): karanlık sayılır
     eng.pipe.proc = Lost()
-    feed(eng, clock, [120] * 3)                        # aydınlık ama yüz yok
+    feed(eng, clock, [120] * 3)  # aydınlık ama yüz yok
     assert not eng.snapshot().dark
 
 
@@ -351,7 +358,7 @@ def test_stale_frames_detected(env):
     eng.configure(FIXED, "EAR", mirror=False)
     feed(eng, clock, [OPEN] * 5)
     assert eng.snapshot().frame_age < app.STALE_FRAME_S
-    clock.t += 5.0                                     # kare gelmiyor
+    clock.t += 5.0  # kare gelmiyor
     assert eng.snapshot().frame_age > app.STALE_FRAME_S
 
 

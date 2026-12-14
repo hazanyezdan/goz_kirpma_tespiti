@@ -2,3 +2,27 @@
 # Testler `blink` paketini kurulum olmadan src/ altından bulsun.
 pythonpath = ["src", "scripts"]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["data", "models", ".venv"]
+
+[tool.ruff.lint]
+# E/W: stil, F: hatalar (kullanılmayan import/değişken), I: import sırası,
+# B: olası hatalar, UP: güncel Python sözdizimi, SIM: sadeleştirme.
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+ignore = [
+    "E402",   # scripts/ ve app.py, src/'yi sys.path'e ekledikten sonra import eder
+    "B905",   # zip(strict=...) Python 3.10+; eşit uzunluk zaten garanti
+    "SIM108", # if/else bloğu bazen üçlü ifadeden daha okunur
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E741"]  # O / C: açık / kapalı EAR sabitleri
+
+[tool.ruff.lint.isort]
+known-first-party = ["blink"]
+
+[tool.ruff.format]
+quote-style = "double"

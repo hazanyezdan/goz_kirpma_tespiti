@@ -12,10 +12,10 @@ from __future__ import annotations
 import matplotlib
 
 matplotlib.use("Agg")
+import _bootstrap  # noqa: F401, E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-import _bootstrap  # noqa: F401, E402
 from blink.config import ROOT_DIR  # noqa: E402
 from blink.ear import eye_aspect_ratio  # noqa: E402
 
@@ -24,8 +24,9 @@ OUT = ROOT_DIR / "assets" / "eye_schema.png"
 
 def eye_points(opening: float) -> np.ndarray:
     """Genişliği 3 birim, açıklığı `opening` olan sentetik göz (p1..p6)."""
-    return np.array([[0.0, 0.0], [1.0, opening / 2], [2.0, opening / 2],
-                      [3.0, 0.0], [2.0, -opening / 2], [1.0, -opening / 2]])
+    return np.array(
+        [[0.0, 0.0], [1.0, opening / 2], [2.0, opening / 2], [3.0, 0.0], [2.0, -opening / 2], [1.0, -opening / 2]]
+    )
 
 
 def draw(ax, opening: float, title: str) -> None:
@@ -43,8 +44,7 @@ def draw(ax, opening: float, title: str) -> None:
     for a, b in ((1, 5), (2, 4)):
         ax.annotate("", p[b], p[a], arrowprops=dict(arrowstyle="<->", color="#2a9d8f", lw=2))
     ax.annotate("", p[3], p[0], arrowprops=dict(arrowstyle="<->", color="#e63946", lw=2))
-    offs = {0: (-0.35, -0.02), 1: (-0.15, 0.12), 2: (0.0, 0.12),
-            3: (0.1, -0.02), 4: (0.0, -0.22), 5: (-0.15, -0.22)}
+    offs = {0: (-0.35, -0.02), 1: (-0.15, 0.12), 2: (0.0, 0.12), 3: (0.1, -0.02), 4: (0.0, -0.22), 5: (-0.15, -0.22)}
     for k, (x, y) in enumerate(p):
         ax.plot(x, y, "o", color="#ffb703", mec="black", ms=9, zorder=5)
         dx, dy = offs[k]
@@ -61,10 +61,15 @@ def main() -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.2))
     draw(axes[0], 1.0, "Açık göz")
     draw(axes[1], 0.15, "Kapalı göz (kırpma)")
-    fig.text(0.5, 0.06,
-             "yeşil: dikey mesafeler ||p2−p6||, ||p3−p5||   ·   kırmızı: yatay mesafe ||p1−p4||   ·   "
-             "EAR = (||p2−p6|| + ||p3−p5||) / (2·||p1−p4||)",
-             ha="center", fontsize=9.5, color="#333")
+    fig.text(
+        0.5,
+        0.06,
+        "yeşil: dikey mesafeler ||p2−p6||, ||p3−p5||   ·   kırmızı: yatay mesafe ||p1−p4||   ·   "
+        "EAR = (||p2−p6|| + ||p3−p5||) / (2·||p1−p4||)",
+        ha="center",
+        fontsize=9.5,
+        color="#333",
+    )
     OUT.parent.mkdir(exist_ok=True)
     fig.savefig(OUT, dpi=150, bbox_inches="tight")
     print(f"Kaydedildi: {OUT}")
