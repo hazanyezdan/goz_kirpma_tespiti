@@ -345,7 +345,8 @@ class BlinkDetector:
             if cfg.threshold_mode == "fixed":
                 self.calibrator = None
                 self._buffer.clear()
-                self._make_sm(cfg.fixed_threshold, keep=self.sm)
+                self._make_sm(cfg.fixed_threshold, keep=self.sm or self._carry)
+                self._carry = None
             elif cfg.threshold_mode == "calibrated":
                 self.restart_calibration()
                 recalibrate = True

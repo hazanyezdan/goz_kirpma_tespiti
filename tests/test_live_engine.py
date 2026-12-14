@@ -220,3 +220,146 @@ def test_overlay_drawing_survives_no_face(env):
     eng.pipe.proc = NoFace()
     feed(eng, clock, [OPEN] * 5, check=lambda: assert_in_sync(eng))
     assert not eng.snapshot().face
+
+
+# --- ayar değişimi: sayaç yalnızca gerekince sıfırlanır --------------------------------
+
+@pytest.mark.parametrize("cfg", [
+    replace(FIXED, fixed_threshold=0.12),
+    replace(FIXED, consec_frames=3),
+    replace(FIXED, long_closure_s=1.0),
+])
+def test_settings_change_keeps_counter(env, cfg):
+    app, clock = env
+    eng = app.LiveEngine()
+    eng.configure(FIXED, "EAR", mirror=False)
+    feed(eng, clock, blinks(3))
+    msg = eng.configure(cfg, "EAR", mirror=False)
+    assert msg == "Ayar uygulandı; sayaç korunuyor."
+    feed(eng, clock, blinks(2), check=lambda: assert_in_sync(eng))
+    assert eng.snapshot().blinks == 5
+    assert eng.pipe.det.cfg == cfg
+
+
+def test_expression_filter_toggle_keeps_counter(env):
+    app, clock = env
+    eng = app.LiveEngine()
+    eng.configure(FIXED, "EAR", mirror=False)
+    feed(eng, clock, blinks(2))
+    assert eng.configure(FIXED, "EAR", mirror=False, expr_filter=True) is not None
+    feed(eng, clock, blinks(1))
+    assert eng.pipe.expr is not None and eng.snapshot().blinks == 3
+
+
+def test_switch_to_calibrated_recalibrates_but_keeps_counter(env):
+    app, clock = env
+    eng = app.LiveEngine()
+    eng.configure(FIXED, "EAR", mirror=False)
+    feed(eng, clock, blinks(2))
+    msg = eng.configure(CALIB, "EAR", mirror=False)
+    assert "kalibrasyon yeniden" in msg and "korunuyor" in msg
+    feed(eng, clock, [OPEN])
+    assert eng.snapshot().calibrating and eng.snapshot().blinks == 2
+    feed(eng, clock, [OPEN] * 40 + blinks(1), check=lambda: assert_in_sync(eng))
+    assert eng.snapshot().blinks == 3
+
+
+def test_method_change_resets_counter_and_says_so(env):
+    app, clock = env
+    eng = app.LiveEngine()
+    eng.configure(FIXED, "EAR", mirror=False)
+    feed(eng, clock, blinks(3))
+    msg = eng.configure(FIXED, "Haar", mirror=False)
+    assert "sıfırlandı" in msg
+    feed(eng, clock, [OPEN])
+    assert eng.snapshot().blinks == 0 and eng.pipe.method == "Haar"
+
+
+def test_no_message_before_camera_or_without_change(env):
+    app, clock = env
+    eng = app.LiveEngine()
+    assert eng.configure(FIXED, "EAR", mirror=False) is None     # kamera henüz açık değil
+    feed(eng, clock, [OPEN])
+    assert eng.configure(FIXED, "EAR", mirror=False) is None     # değişiklik yok
+    assert eng.configure(FIXED, "EAR", mirror=True) is None      # aynalama sayacı etkilemez
+
+
+def test_model_loaded_once_per_kind(env, monkeypatch):
+    """Sıfırlama, yeniden kalibrasyon ve ayar değişimi modeli yeniden yüklemez."""
+    app, clock = env
+    made = []
+
+    class Counting(FakeProcessor):
+        def __init__(self, *a, **k):
+            made.append(k.get("with_haar"))
+
+    monkeypatch.setattr(pipeline_mod, "FrameProcessor", Counting)
+    eng = app.LiveEngine()
+    eng.configure(CALIB, "EAR", mirror=False)
+    feed(eng, clock, [OPEN] * 40)
+    for cmd in ("reset", "recalibrate"):
+        eng.command(cmd)
+        feed(eng, clock, [OPEN] * 5)
+    eng.configure(replace(CALIB, threshold_ratio=0.6), "EAR", mirror=False)
+    feed(eng, clock, [OPEN] * 5)
+    assert len(made) == 1
+    eng.configure(CALIB, "Haar", mirror=False)
+    feed(eng, clock, [OPEN] * 5)
+    eng.configure(CALIB, "EAR", mirror=False)
+    feed(eng, clock, [OPEN] * 5)
+    assert made == [False, True]           # EAR ve Haar işlemcisi birer kez
+    eng.close()
+    assert eng.pipe is None and not eng._procs
+
+
+# --- yüz yok / karanlık / kamera koptu ---------------------------------------------------
+
+class WithFace(FakeProcessor):
+    """Yüz bulunmuş gibi davranır (sahte landmark dizisi)."""
+
+    def process(self, frame, idx, t):
+        info = super().process(frame, idx, t)
+        info.landmarks = np.tile([80.0, 60.0, 0.0], (478, 1))
+        return info
+
+
+def test_no_face_and_dark_reported(env, monkeypatch):
+    app, clock = env
+    monkeypatch.setattr(pipeline_mod, "FrameProcessor", WithFace)
+    eng = app.LiveEngine()
+    eng.configure(FIXED, "EAR", mirror=False)
+    feed(eng, clock, [OPEN] * 10)
+    snap = eng.snapshot()
+    assert snap.face and snap.no_face_s == 0 and not snap.dark
+
+    class Lost(FakeProcessor):
+        pass
+
+    eng.pipe.proc = Lost()
+    feed(eng, clock, [OPEN] * 30)                      # 1 sn yüz yok, kare koyu (değer 30)
+    snap = eng.snapshot()
+    assert not snap.face and snap.no_face_s == pytest.approx(1.0, abs=0.05)
+    assert snap.dark                                   # 30 < DARK_LEVEL(40): karanlık sayılır
+    eng.pipe.proc = Lost()
+    feed(eng, clock, [120] * 3)                        # aydınlık ama yüz yok
+    assert not eng.snapshot().dark
+
+
+def test_stale_frames_detected(env):
+    app, clock = env
+    eng = app.LiveEngine()
+    eng.configure(FIXED, "EAR", mirror=False)
+    feed(eng, clock, [OPEN] * 5)
+    assert eng.snapshot().frame_age < app.STALE_FRAME_S
+    clock.t += 5.0                                     # kare gelmiyor
+    assert eng.snapshot().frame_age > app.STALE_FRAME_S
+
+
+def test_overlay_with_face_and_banners(env, monkeypatch):
+    app, clock = env
+    monkeypatch.setattr(pipeline_mod, "FrameProcessor", WithFace)
+    eng = app.LiveEngine()
+    eng.configure(CALIB, "EAR", mirror=True)
+    out = feed(eng, clock, [OPEN] * 40 + blinks(1) + [CLOSED] * 30, check=lambda: assert_in_sync(eng))
+    assert eng.snapshot().long_closure
+    assert all(o.shape == (120, 160, 3) for o in out)

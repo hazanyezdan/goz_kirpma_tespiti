@@ -229,3 +229,32 @@ def test_opencv_fallback_without_camera_does_not_crash(fake_env, monkeypatch):
     at.toggle(key="opencv_run").set_value(True).run()
     assert not at.exception
     assert any("açılamadı" in e.value for e in at.error)
+
+
+def test_settings_change_keeps_panel_count_and_shows_toast(fake_env):
+    at = fresh()
+    fake_env.plan.update(playing=True, old_blinks=0, blinks=3)
+    at.run()
+    assert panel_count(at) == 3
+    w(at.sidebar.slider, "Ardışık kapalı kare (N)").set_value(3)
+    fake_env.plan.update(blinks=1)
+    at.run()
+    assert not at.exception
+    assert panel_count(at) == engine_of(at).pipe.det.blink_count == 4     # sayaç korundu
+    assert any("sayaç korunuyor" in t.value for t in at.toast)
+    assert any("yalnızca yöntem değişince" in c.value for c in at.sidebar.caption)
+
+
+def test_no_face_message_in_panel(fake_env, monkeypatch):
+    class NoFace(FakeProcessor):
+        def process(self, frame, idx, t):
+            return FrameInfo(idx, t, None, float("nan"), float("nan"), float("nan"))
+
+    monkeypatch.setattr(pipeline_mod, "FrameProcessor", NoFace)
+    at = fresh()
+    fake_env.plan.update(playing=True, old_blinks=0, blinks=2)
+    at.run()
+    assert not at.exception
+    msgs = [x.value for x in at.warning]
+    assert any("Yüzünüzü kameraya getirin" in m or "karanlık" in m for m in msgs), msgs
+
