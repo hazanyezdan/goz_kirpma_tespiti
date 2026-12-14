@@ -2,7 +2,7 @@
 
 Sunumda hocanın sorabileceği sorular. Cevaplar sesli söylenecek kadar kısa. Bütün sayılar
 `results/` altındaki CSV'lerden ve README'den alındı. Köşeli parantezdeki numaralar sunumun
-EK'indeki kaynakçayı gösterir.
+EK 7 slaytındaki kaynakçayı gösterir.
 
 ---
 
@@ -265,8 +265,10 @@ ortalama 0,2185, eşik 0,70 × 0,2185 = 0,153.
 
 1. **PERCLOS nedir?** Gözün en az %80 kapalı kaldığı sürenin oranı. FHWA'nın 1998 raporunda
    uyanıklıkla ilişkisi gösterildi [1]. Biz PERCLOS hesaplamıyoruz, kırpma sayıyoruz.
-2. **ALS hastaları için kaynak var mı?** ALS'ye özel doğrulanmış bir kaynak koymadık. Grauman ve
-   arkadaşlarının çalışması [2] ağır engelli kullanıcıların kırpmayla iletişimini anlatıyor.
+2. **ALS hastaları için kaynak var mı?** Grauman ve arkadaşlarının çalışması [2] ağır engelli
+   kullanıcıların kırpmayla iletişimini anlatıyor. ALS için gösterdiğimiz kaynak [16] 2025 tarihli
+   bir arXiv ön çalışması (kırpmayla Mors kodu). Hakemli, büyük bir klinik çalışma bulamadık; bu
+   yüzden slaytta "ön çalışmalar var" diyoruz.
 3. **Ekran kullanımı kırpmayı ne kadar etkiliyor?** Patel ve arkadaşları [3] ekran başında kırpma
    hızında ortalama 5 kat düşüş ölçtü.
 4. **Canlılık testinde kırpma ne işe yarar?** Kameraya tutulan bir fotoğraf kırpamaz; Pan ve

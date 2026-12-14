@@ -62,17 +62,18 @@ def kalibrasyon() -> None:
     open_ear, thr = cal.open_ear, cal.threshold
     fig, ax = plt.subplots(figsize=(10, 4.2))
     ax.axvspan(0, 3, color=PINK_L, alpha=0.55, lw=0)
-    ax.text(1.5, 0.385, "kalibrasyon penceresi (3 sn)", ha="center", color=PINK, fontsize=13, weight="bold")
+    ax.text(0.1, 0.37, "kalibrasyon penceresi (3 sn)", ha="left", color=PINK, fontsize=16, weight="bold")
     ax.plot(df.time, df.ear, color=DARK, lw=1.6, label="EAR")
     ax.axhline(open_ear, color=GREEN, lw=1.6, ls="-")
-    ax.text(8.05, open_ear, f"açık göz EAR\n= {open_ear:.3f}", color=GREEN, va="center", fontsize=12)
+    ax.text(8.05, open_ear, f"açık göz EAR\n= {open_ear:.3f}", color=GREEN, va="center", fontsize=15)
     ax.axhline(thr, color=PINK, lw=2, ls="--")
-    ax.text(8.05, thr, f"eşik = 0.70 × {open_ear:.3f}\n= {thr:.3f}", color=PINK, va="center", fontsize=12)
+    ax.text(8.05, thr, f"eşik = 0.70 × {open_ear:.3f}\n= {thr:.3f}", color=PINK, va="center", fontsize=15)
     ax.set_xlim(0, 8)
     ax.set_ylim(0, 0.41)
     ax.set_xlabel("zaman (s)")
     ax.set_ylabel("EAR")
-    ax.set_title("Eyeblink8 eb8_09, ilk 8 saniye (gerçek veri)", color=MID, fontsize=12, loc="left")
+    ax.set_title("Eyeblink8 eb8_09, ilk 8 saniye (gerçek veri)", color=MID, fontsize=15, loc="left")
+    ax.tick_params(labelsize=13)
     fig.savefig(OUT / "kalibrasyon.png")
     plt.close(fig)
     print(f"kalibrasyon: açık göz {open_ear:.4f}, eşik {thr:.4f}")
@@ -93,7 +94,7 @@ def durum_makinesi() -> None:
                 (x - 1.05, y - 0.55), 2.1, 1.1, boxstyle="round,pad=0.05,rounding_size=0.5", fc=fill, ec=PINK, lw=2
             )
         )
-        ax.text(x, y, name, ha="center", va="center", fontsize=14, weight="bold", color=tc)
+        ax.text(x, y, name, ha="center", va="center", fontsize=17, weight="bold", color=tc)
 
     def arrow(p, q, text, rad=0.0, ty=0.0, color=DARK):
         ax.add_patch(
@@ -102,10 +103,10 @@ def durum_makinesi() -> None:
             )
         )
         mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + ty
-        ax.text(mx, my, text, ha="center", va="center", fontsize=12, color=color)
+        ax.text(mx, my, text, ha="center", va="center", fontsize=15, color=color)
 
     arrow((2.4, 2.75), (3.9, 2.75), "EAR < eşik", ty=0.3)
-    arrow((6.1, 2.75), (7.6, 2.75), "EAR < eşik\nve sayaç ≥ N", ty=0.42)
+    arrow((6.1, 2.75), (7.6, 2.75), "EAR < eşik\nsayaç ≥ N", ty=0.5)
     arrow((4.6, 3.2), (1.7, 3.2), "EAR ≥ eşik, sayaç < N → gürültü, sayılmaz", rad=0.35, ty=0.95, color=MID)
     arrow((8.6, 2.0), (1.1, 1.95), "EAR ≥ eşik → 1 KIRPMA SAY", rad=-0.42, ty=-0.95, color=PINK)
     fig.savefig(OUT / "durum_makinesi.png")
@@ -128,7 +129,7 @@ def morfolojik_acma() -> None:
     ax.axis("off")
     for r, (name, s) in enumerate(rows):
         y = 1.2 - r * 1.0
-        ax.text(-0.3, y + 0.35, name, ha="right", va="center", fontsize=13, color=DARK)
+        ax.text(-0.3, y + 0.35, name, ha="right", va="center", fontsize=17, color=DARK)
         for i, v in enumerate(s):
             ax.add_patch(plt.Rectangle((i, y), 0.9, 0.7, fc=PINK if v else "white", ec=PINK if v else LINE, lw=1.2))
     for i in (2, 13):
@@ -137,14 +138,14 @@ def morfolojik_acma() -> None:
             xy=(i + 0.45, 1.2),
             xytext=(i + 0.45, 2.35),
             ha="center",
-            fontsize=11,
+            fontsize=15,
             color=MID,
             arrowprops={"arrowstyle": "->", "color": MID},
         )
-    ax.text(7.45, 2.35, "≥ N kare: korundu → kırpma", ha="center", fontsize=11, color=PINK)
-    ax.set_xlim(-6.2, 20.5)
-    ax.set_ylim(-0.1, 2.9)
-    ax.text(10, -0.05, "kare →  (örnek dizi)", ha="center", fontsize=11, color=MID)
+    ax.text(7.45, -0.25, "≥ N kare: korundu → kırpma", ha="center", va="center", fontsize=15, color=PINK)
+    ax.set_xlim(-8.0, 20.5)
+    ax.set_ylim(-0.5, 2.9)
+    ax.text(17.5, -0.25, "kare →", ha="center", va="center", fontsize=15, color=MID)
     fig.savefig(OUT / "morfolojik_acma.png")
     plt.close(fig)
 
@@ -185,7 +186,7 @@ def loso() -> None:
         ax.axis("off")
         ax.set_xlim(0, 8)
         ax.set_ylim(-1.2, 1.6)
-        ax.set_title(title, fontsize=13, color=DARK, loc="left")
+        ax.set_title(title, fontsize=16, color=DARK, loc="left")
         for i in range(8):
             is_test = i in test
             ax.add_patch(
@@ -199,8 +200,8 @@ def loso() -> None:
                     lw=1.5,
                 )
             )
-            ax.text(i + 0.5, 0.58, vids[i], ha="center", fontsize=12, color="white" if is_test else DARK)
-            ax.text(i + 0.5, 0.25, subj[i], ha="center", fontsize=11, color="white" if is_test else MID)
+            ax.text(i + 0.5, 0.58, vids[i], ha="center", fontsize=16, color="white" if is_test else DARK)
+            ax.text(i + 0.5, 0.25, subj[i], ha="center", fontsize=14, color="white" if is_test else MID)
         if len(test) == 1:
             ax.annotate(
                 "",
@@ -209,10 +210,10 @@ def loso() -> None:
                 arrowprops={"arrowstyle": "<->", "color": "#C0392B", "lw": 1.5},
             )
             ax.text(
-                3.0, -0.6, "aynı kişinin öbür videosu\neğitimde: sızıntı", ha="center", fontsize=11, color="#C0392B"
+                3.0, -0.6, "aynı kişinin öbür videosu\neğitimde: sızıntı", ha="center", fontsize=14, color="#C0392B"
             )
         else:
-            ax.text(4.0, -0.6, "test kişisi eğitimde hiç görülmez", ha="center", fontsize=11, color=GREEN)
+            ax.text(4.0, -0.6, "test kişisi eğitimde hiç görülmez", ha="center", fontsize=14, color=GREEN)
     fig.savefig(OUT / "lovo_loso.png")
     plt.close(fig)
 
