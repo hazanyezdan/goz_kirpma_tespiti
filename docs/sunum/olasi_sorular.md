@@ -77,7 +77,8 @@ Yanlış alarmların %88'i gülümseme (27) ve aşağı bakmadan (24) geliyor. M
 zaten skor olarak veriyor, ek bir model gerekmiyor.
 
 **17. Filtre bu kadar iyiyse neden varsayılan olarak kapalı?**
-LOSO'da F1 0,905'ten 0,929'a çıkıyor, ama kaçırma 23'ten 37'ye çıkıyor. Bir kişide (K2) de F1
+Filtrenin LOSO deneyinde (dedektör varsayılan ayarda sabit, filtre eşikleri 3 kişide seçilip
+4. kişide test edildi) F1 0,905'ten 0,929'a çıkıyor, ama kaçırma 23'ten 37'ye çıkıyor. Bir kişide (K2) de F1
 0,884'ten 0,817'ye düşüyor. Herkese iyi gelmediği için isteğe bağlı bıraktık.
 
 ---
@@ -149,22 +150,22 @@ Otsu iki tepeli bir histogram ister. Kalibrasyonun 3 saniyesinde karelerin çoğ
 karelerin ancak yaklaşık %5'i; histogram iki tepeli olmuyor. Ayrıca eşiğe ilk 3 saniyede hemen
 ihtiyacımız var.
 
-**31. Kalibrasyon dersteki hangi konuya denk geliyor?**
-Uyarlanır eşiklemeye (Hafta 7). Uzaysal uyarlanır eşiklemede eşik yerel bölgeye göre değişir;
+**31. Kalibrasyon hangi görüntü işleme kavramına denk geliyor?**
+Uyarlanır eşiklemeye. Uzaysal uyarlanır eşiklemede eşik yerel bölgeye göre değişir;
 bizde eşik kişiye göre değişiyor.
 
 **32. Morfoloji nerede?**
-"N ardışık kare" kuralı tek boyutlu morfolojik açma (Hafta 6). İkili "eşiğin altında" dizisinden
+"N ardışık kare" kuralı tek boyutlu morfolojik açma. İkili "eşiğin altında" dizisinden
 N'den kısa parçalar siliniyor.
 
 **33. Öklid uzaklığı nerede?**
-EAR'daki bütün uzaklıklar Öklid uzaklığı (Hafta 2). Döndürme ve ötelemede değişmez, bu yüzden baş
+EAR'daki bütün uzaklıklar Öklid uzaklığı. Döndürme ve ötelemede değişmez, bu yüzden baş
 hafifçe eğilince EAR bozulmuyor.
 
 **34. Neden uçtan uca derin öğrenme kullanmadınız?**
 Elimizde 4 kişi ve 408 kırpma var; bu, bir ağı eğitmeye yetmez. Ağ kişileri ezberler, test
 için de veri kalmaz. Zor kısmı, yani yüz bulmayı, hazır öğrenmeli modele bıraktık. Kararı
-açıklanabilir klasik yöntemle veriyoruz (Hafta 13).
+açıklanabilir klasik yöntemle veriyoruz.
 
 **35. Neden accuracy kullanmadınız?**
 Olay tespitinde doğru negatif tanımsız: "kırpma olmayan olay" sayılamaz. Kare bazında bakarsak
@@ -266,8 +267,8 @@ ortalama 0,2185, eşik 0,70 × 0,2185 = 0,153.
 1. **PERCLOS nedir?** Gözün en az %80 kapalı kaldığı sürenin oranı. FHWA'nın 1998 raporunda
    uyanıklıkla ilişkisi gösterildi [1]. Biz PERCLOS hesaplamıyoruz, kırpma sayıyoruz.
 2. **ALS hastaları için kaynak var mı?** Grauman ve arkadaşlarının çalışması [2] ağır engelli
-   kullanıcıların kırpmayla iletişimini anlatıyor. ALS için gösterdiğimiz kaynak [16] 2025 tarihli
-   bir arXiv ön çalışması (kırpmayla Mors kodu). Hakemli, büyük bir klinik çalışma bulamadık; bu
+   kullanıcıların kırpmayla iletişimini anlatıyor. ALS için gösterdiğimiz kaynak [16] (A. Bhatt) 2025
+   tarihli bir arXiv ön çalışması (kırpmayla Mors kodu). Hakemli, büyük bir klinik çalışma bulamadık; bu
    yüzden slaytta "ön çalışmalar var" diyoruz.
 3. **Ekran kullanımı kırpmayı ne kadar etkiliyor?** Patel ve arkadaşları [3] ekran başında kırpma
    hızında ortalama 5 kat düşüş ölçtü.
@@ -327,6 +328,8 @@ ortalama 0,2185, eşik 0,70 × 0,2185 = 0,153.
     içinde yapılmalı; yoksa sonuç yine iyimser olur. Bunu gelecek iş olarak yazdık.
 12. **İfade filtresinin eşikleri nasıl seçildi?** LOSO içinde: her katta 3 kişide seçilip 4. kişide
     test edildi. Tüm veride seçilen eşiklerle F1 0,946 çıkıyor, ama bu iyimser.
+    Bu deneyde dedektör sabit (0,70, N=2) olduğu için "filtre kapalı" sütunu 0,905; 0,892 ise
+    dedektörün oranını ve N'sini de LOSO ile seçtiğimiz ayrı deney. İki sütun aynı deneyden.
 13. **Filtre gülümsemeyi nasıl anlıyor?** MediaPipe'ın mouthSmile skoru 0,5'in üstündeyse ve göz tam
     kapanmadıysa olay gülümseme sayılıyor. "Tam kapanmadı" demek, normalize EAR'ın 0,35'in üstünde
     kalması.

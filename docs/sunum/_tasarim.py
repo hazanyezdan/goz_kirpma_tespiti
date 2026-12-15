@@ -38,6 +38,9 @@ CONTENT_TOP = 1.55
 CONTENT_BOTTOM = 6.85
 
 
+MIN_PT = 12  # projeksiyonda okunurluk: hiçbir yazı 12 pt'den küçük olmaz
+
+
 class Deck:
     def __init__(self) -> None:
         self.prs = Presentation()
@@ -62,7 +65,7 @@ class Deck:
         text(s, MX, 0.38, 9, 0.3, label.upper(), 12, PINK, bold=True, spacing=200)
         text(s, MX, 0.66, SW - 2 * MX, 0.7, title, 30, DARK, bold=True)
         line(s, MX, 7.02, SW - MX, 7.02, LINE, 0.75)
-        text(s, MX, 7.07, 8, 0.3, f"{FOOTER} · {self.page}", 10, LIGHT)
+        text(s, MX, 7.07, 8, 0.3, f"{FOOTER} · {self.page}", 12, LIGHT)
         self._set_notes(s, title, speaker, notes)
         return s
 
@@ -139,7 +142,7 @@ def arrow(s, x1, y1, x2, y2, color=MID, width=1.5):
 
 def _style_run(r, size, color, bold=False, italic=False, font=FONT, spacing=None):
     f = r.font
-    f.size = Pt(size)
+    f.size = Pt(max(size, MIN_PT))
     f.color.rgb = color
     f.bold = bold
     f.italic = italic
@@ -225,7 +228,7 @@ def bullets(s, x, y, w, h, items, size=20, color=DARK, gap=10, marker_color=PINK
     return tb
 
 
-def label(s, x, y, t, color=PINK, size=11, w=5):
+def label(s, x, y, t, color=PINK, size=12, w=5):
     return text(s, x, y, w, 0.3, t.upper(), size, color, bold=True, spacing=150)
 
 
@@ -361,7 +364,7 @@ def code(s, x, y, w, src: str, highlight=(), size=12, title=None, pad=0.14):
     lh = size * 1.32 / 72  # inç
     top = y
     if title:
-        label(s, x, y, title, color=MID, size=10, w=w)
+        label(s, x, y, title, color=MID, size=12, w=w)
         top = y + 0.3
     h = len(lines) * lh + 2 * pad
     rect(s, x, top, w, h, fill=CODE_BG)
