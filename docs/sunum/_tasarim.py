@@ -41,6 +41,11 @@ CONTENT_BOTTOM = 6.85
 MIN_PT = 12  # projeksiyonda okunurluk: hiçbir yazı 12 pt'den küçük olmaz
 
 
+def tr_upper(t: str) -> str:
+    """Türkçe büyük harf: i → İ (Python'un upper() noktasız I verir)."""
+    return t.replace("i", "İ").upper()
+
+
 class Deck:
     def __init__(self) -> None:
         self.prs = Presentation()
@@ -62,7 +67,7 @@ class Deck:
     # -- slayt türleri ------------------------------------------------------
     def content(self, label: str, title: str, speaker: str, notes: str):
         s = self._new()
-        text(s, MX, 0.38, 9, 0.3, label.upper(), 12, PINK, bold=True, spacing=200)
+        text(s, MX, 0.38, 9, 0.3, tr_upper(label), 12, PINK, bold=True, spacing=200)
         text(s, MX, 0.66, SW - 2 * MX, 0.7, title, 30, DARK, bold=True)
         line(s, MX, 7.02, SW - MX, 7.02, LINE, 0.75)
         text(s, MX, 7.07, 8, 0.3, f"{FOOTER} · {self.page}", 12, LIGHT)
@@ -76,7 +81,7 @@ class Deck:
         text(s, 0.95, 3.75, 11, 1.0, title, 54, WHITE, bold=True)
         text(s, 0.98, 4.75, 11, 0.6, sub, 22, WHITE)
         line(s, 0.98, 5.65, 3.2, 5.65, WHITE, 1.5)
-        text(s, 0.98, 5.8, 8, 0.4, f"ANLATAN: {speaker.upper()}", 14, WHITE, bold=True, spacing=200)
+        text(s, 0.98, 5.8, 8, 0.4, f"ANLATAN: {tr_upper(speaker)}", 14, WHITE, bold=True, spacing=200)
         self._set_notes(s, f"{num} {title}", speaker, notes)
         return s
 
@@ -229,7 +234,7 @@ def bullets(s, x, y, w, h, items, size=20, color=DARK, gap=10, marker_color=PINK
 
 
 def label(s, x, y, t, color=PINK, size=12, w=5):
-    return text(s, x, y, w, 0.3, t.upper(), size, color, bold=True, spacing=150)
+    return text(s, x, y, w, 0.3, tr_upper(t), size, color, bold=True, spacing=150)
 
 
 def card(s, x, y, w, h, top_label=None, title=None, body=None, body_size=15, title_size=19, fill=WHITE, border=LINE):
@@ -364,7 +369,7 @@ def code(s, x, y, w, src: str, highlight=(), size=12, title=None, pad=0.14):
     lh = size * 1.32 / 72  # inç
     top = y
     if title:
-        label(s, x, y, title, color=MID, size=12, w=w)
+        text(s, x, y, w, 0.3, title, 12, MID, bold=True, font=MONO)
         top = y + 0.3
     h = len(lines) * lh + 2 * pad
     rect(s, x, top, w, h, fill=CODE_BG)

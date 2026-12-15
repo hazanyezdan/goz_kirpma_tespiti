@@ -1,13 +1,15 @@
 # ruff: noqa: E501  (slayt metinleri ve kaynakça satırları bölünmeden okunur kalsın)
-"""Ders sunumunu üretir: docs/sunum/sunum.pptx (+ konuşma süresi tahmini).
+"""Ders sunumunu üretir: docs/sunum/sunum.pptx (ana sunum) ve docs/sunum/ek_slaytlar.pptx (EK).
 
 Çalıştırma (repo kökünden):
     python docs/sunum/gorseller.py      # yöntem görselleri (img/)
-    python docs/sunum/build_sunum.py    # sunum.pptx
-    soffice --headless --convert-to pdf --outdir docs/sunum docs/sunum/sunum.pptx
+    python docs/sunum/build_sunum.py    # sunum.pptx + ek_slaytlar.pptx
+    python docs/sunum/build_html.py     # html/index.html + html/ek.html
+    soffice --headless --convert-to pdf --outdir docs/sunum docs/sunum/sunum.pptx docs/sunum/ek_slaytlar.pptx
 
-Akış: 16 slaytlık ana bölüm (15-20 dk, canlı demo dahil) + en fazla 8 slaytlık EK
-(yalnız soru gelirse açılır). Bütün sayılar results/ altındaki CSV'lerden ve README'den.
+Ana sunum: 16 slayt (15-20 dk, canlı demo dahil); sayı az, yalnız akılda kalacak olanlar
+(2 ondalık). Ayrıntılı tablo ve sayılar ayrı EK dosyasında (soru gelirse açılır).
+Bütün sayılar results/ altındaki CSV'lerden ve README'den.
 
 Konuşmacı notu biçimi: önce konuşulacak metin; "Soru gelirse:" ile başlayan kısım
 yalnızca hazırlık içindir, süre tahminine katılmaz.
@@ -52,12 +54,12 @@ from _tasarim import (  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 IMG = HERE / "img"
-FIG = ROOT / "results" / "figures"
 
 H, C = "Hazan", "Çağan"
 WPM = 130  # konuşma hızı (kelime/dk)
 DEMO_S = 210  # canlı demo için ayrılan süre (s), 3-4 dk
-MAIN_MAX, EK_MAX = 16, 8
+MAIN_N = 16
+EK_KICK = "EK – Soru gelirse · "
 
 d = Deck()
 
@@ -130,33 +132,30 @@ image(s, IMG / "qr_github.png", 10.15, 3.7, 2.4, 2.4)
 text(s, 9.4, 6.2, 3.9, 0.3, "github.com/hazanyezdan/goz_kirpma_tespiti", 12, MID, align=PP_ALIGN.CENTER)
 
 # =============================================================================
-# 2. PROBLEM VE UYGULAMA ALANLARI
+# 2. PROBLEM
 # =============================================================================
 s = d.content(
     "01 Problem",
     "Göz kırpmayı neden otomatik sayalım?",
     H,
     """Göz kırpma istemsiz bir davranış ve kameradan, kişiye hiçbir şey takmadan ölçülebiliyor.
-Bu yüzden dört alanda işe yarıyor. Sürücü yorgunluğunda PERCLOS diye bir ölçü var: gözün en
-az yüzde seksen kapalı kaldığı sürenin oranı; Amerikan karayolu idaresinin raporunda
-uyanıklıkla ilişkisi gösterilmiş. Hasta takibinde, konuşamayan ağır engelli kişiler kırpmayla
-bilgisayara komut verebiliyor; ALS hastaları için de kamerayla kırpma tabanlı iletişim üzerine
-yeni ön çalışmalar var. Ekrana bakarken kırpma hızı ortalama beş kat düşüyor; bu kuru gözle
-ilişkili. Son olarak yüz tanımada, kameraya tutulan bir fotoğraf kırpamayacağı için kırpma
-canlılık testi olarak kullanılıyor. Bizim hedefimiz bu alanların hepsinin ortak ilk adımı:
-kırpmayı güvenilir biçimde saymak; teşhis koymak ya da PERCLOS hesaplamak kapsam dışı.
-Soru gelirse: ALS için gösterdiğimiz kaynak [16] 2025 tarihli, hakemden geçmemiş bir arXiv ön
-çalışması (A. Bhatt); büyük bir klinik çalışma değil. Tıbbi teşhis ve PERCLOS hesabı kapsam dışı.""",
+Bu yüzden dört alanda işe yarıyor. Sürücü yorgunluğunda gözün uzun süre kapalı kalması
+yorgunluğun işareti; ABD karayolu idaresinin raporunda bu ölçünün uyanıklıkla ilişkisi
+gösterilmiş. Hasta takibinde, konuşamayan ağır engelli kişiler kırpmayla bilgisayara komut
+verebiliyor; ALS hastaları için de kamerayla kırpma tabanlı iletişim üzerine yeni ön çalışmalar
+var. Ekrana bakarken çok daha az kırpıyoruz; bu kuru gözle ilişkili. Son olarak yüz tanımada,
+kameraya tutulan bir fotoğraf kırpamayacağı için kırpma canlılık testi olarak kullanılıyor.
+Bizim hedefimiz bu alanların hepsinin ortak ilk adımı: kırpmayı güvenilir biçimde saymak;
+teşhis koymak kapsam dışı.
+Soru gelirse: yorgunluk ölçüsü PERCLOS, gözün en az yüzde 80 kapalı kaldığı süre oranı [1];
+ekran başında kırpma hızı ortalama 5 kat düşüyor [3]. ALS kaynağı [16] hakemden geçmemiş bir
+arXiv ön çalışması. Kaynakların tamamı EK 10'da.""",
 )
 cards = [
-    ("Sürücü yorgunluğu", "PERCLOS: gözün ≥%80 kapalı kaldığı süre oranı uyanıklıkla ilişkili", "[1] FHWA, 1998"),
-    (
-        "Hasta takibi ve iletişim",
-        "Konuşamayan hasta kırpmayla komut verir; ALS için ön çalışmalar var",
-        "[2] Grauman vd., 2003 · [16]",
-    ),
-    ("Ekran ve kuru göz", "Ekran başında kırpma hızı ortalama 5 kat düşüyor", "[3] Patel vd., 1991"),
-    ("Canlılık testi", "Kameraya tutulan fotoğraf göz kırpamaz", "[4] Pan vd., 2007"),
+    ("Sürücü yorgunluğu", "Gözün uzun süre kapalı kalması yorgunluğun işareti", "[1]"),
+    ("Hasta takibi ve iletişim", "Konuşamayan hasta kırpmayla iletişim kurabilir", "[2], [16]"),
+    ("Ekran ve kuru göz", "Ekrana bakarken çok daha az kırpıyoruz", "[3]"),
+    ("Canlılık testi", "Fotoğraf göz kırpamaz: sahte yüz ayırt edilir", "[4]"),
 ]
 cw, gap = 2.93, 0.14
 for i, (t, b, src) in enumerate(cards):
@@ -164,7 +163,7 @@ for i, (t, b, src) in enumerate(cards):
     rect(s, x, 1.7, cw, 3.95, fill=WHITE, border=LINE, rounded=True)
     text(s, x + 0.22, 1.88, 0.8, 0.6, f"{i + 1:02d}", 28, PINK, bold=True)
     text(s, x + 0.22, 2.6, cw - 0.44, 0.8, t, 20, DARK, bold=True, line_spacing=1.0)
-    text(s, x + 0.22, 3.5, cw - 0.44, 1.5, b, 16, MID, line_spacing=1.05)
+    text(s, x + 0.22, 3.5, cw - 0.44, 1.5, b, 18, MID, line_spacing=1.05)
     line(s, x + 0.22, 5.1, x + cw - 0.22, 5.1, LINE)
     text(s, x + 0.22, 5.18, cw - 0.44, 0.35, src, 12, LIGHT)
 neden(
@@ -179,34 +178,35 @@ neden(
 )
 
 # =============================================================================
-# 3. LİTERATÜR VE YAKLAŞIMIMIZ
+# 3. LİTERATÜR
 # =============================================================================
 s = d.content(
     "01 Problem · Literatür",
     "Önceki çalışmalar ve bizim yaklaşımımız",
     H,
     """Dört çalışmaya dayandık. Viola ve Jones'un Haar kaskadı klasik yüz ve göz bulucu; biz onu
-karşılaştırma tabanı olarak kullandık. Soukupová ve Čech 2016'da göz en-boy oranını, yani
-EAR'ı tanımladı; kırpmayı eşikle ve SVM ile buldular. Eyeblink8 veri setini Drutarovsky ve
-Fogelton yayınladı; biz de aynı veriyle ölçtük, böylece sonuçlarımız kıyaslanabilir. MediaPipe
-ise yüz noktalarını aldığımız hazır model. Bizim yaklaşımımız üç şey ekliyor: eşiği herkese
-aynı vermek yerine kişiye göre kalibre ediyoruz, gürültüyü bir durum makinesiyle atıyoruz ve
-sistemi hiç görmediği bir kişide test ediyoruz. Bu üçü, sunumun geri kalanının da omurgası; her birini sırayla anlatacağız ve sonunda
-sayılarla göstereceğiz.
-Soru gelirse: dlib'in 68 noktası [14] da EAR için kullanılabilirdi; tam kıyas tablosu EK'te.""",
+karşılaştırma tabanı olarak kullandık. Soukupová ve Čech göz en-boy oranını, yani EAR'ı tanımladı;
+kırpmayı eşikle ve SVM ile buldular. Eyeblink8 veri setini Drutarovsky ve Fogelton yayınladı; biz
+de aynı veriyle ölçtük, böylece sonuçlarımız kıyaslanabilir. MediaPipe ise yüz noktalarını
+aldığımız hazır model: 468 yüz noktası ve 10 iris noktası, toplam 478. Bizim yaklaşımımız üç şey
+ekliyor: eşiği herkese aynı vermek yerine kişiye göre kısa bir kalibrasyonla buluyoruz, gürültüyü
+bir durum makinesiyle atıyoruz ve sistemi hiç görmediği bir kişide test ediyoruz. Bu üçü sunumun
+omurgası; her birini sırayla anlatacağız ve sonunda sayılarla göstereceğiz.
+Soru gelirse: dlib'in 68 noktası [14] da EAR için kullanılabilirdi. Yayın yılları kaynakçada
+(EK 10); makaleyle sayısal karşılaştırma EK 6'da.""",
 )
 rows = [
     ["Çalışma", "Ne yaptılar?", "Bizden farkı"],
-    ["Viola & Jones, 2001 [6]", "Haar kaskadı ile hızlı yüz/göz bulma", "Bizde yalnız karşılaştırma tabanı"],
-    ["Soukupová & Čech, 2016 [9]", "EAR'ı tanımladı; eşik ve SVM", "Biz eşiği kişiye kalibre ediyoruz"],
-    ["Drutarovsky & Fogelton, 2014 [7]", "Eyeblink8 veri seti", "Aynı veriyle ölçtük"],
-    ["Kartynnik vd., 2019 [11]", "MediaPipe: 468 nokta (+10 iris = 478)", "Hazır model; üstüne karar katmanı"],
+    ["Viola & Jones [6]", "Haar kaskadı ile hızlı yüz/göz bulma", "Bizde yalnız karşılaştırma tabanı"],
+    ["Soukupová & Čech [9]", "EAR'ı tanımladı; eşik ve SVM", "Biz eşiği kişiye kalibre ediyoruz"],
+    ["Drutarovsky & Fogelton [7]", "Eyeblink8 veri seti", "Aynı veriyle ölçtük"],
+    ["Kartynnik vd. [11]", "MediaPipe: 468 nokta (+10 iris = 478)", "Hazır model; üstüne karar katmanı"],
 ]
-table(s, MX, 1.7, [3.6, 4.5, 4.03], rows, size=16, row_h=0.62, align=["l", "l", "l"], bold_cols=(0,))
+table(s, MX, 1.7, [3.4, 4.6, 4.13], rows, size=17, row_h=0.62, align=["l", "l", "l"], bold_cols=(0,))
 label(s, MX, 5.05, "Bizim yaklaşımımız")
 for i, (t, b) in enumerate(
     (
-        ("Kişiye özel eşik", "3 s kalibrasyon"),
+        ("Kişiye özel eşik", "Kısa kalibrasyon"),
         ("Durum makinesi", "Gürültüyü atar"),
         ("Dürüst ölçüm", "Yeni kişide test (LOSO)"),
     )
@@ -224,19 +224,19 @@ s = d.content(
     "Beş adımlı işlem hattı",
     H,
     """Sistemin tamamı beş adım ve klasik görüntü işleme zincirine birebir oturuyor: edinme,
-öznitelik, karar. Birinci adım görüntü edinme: kameradan ya da videodan bir kare. İkinci adım yüz ve yüz
-noktaları: burası işin öğrenmeli kısmı, hazır bir sinir ağı her karede 478 nokta veriyor. Üçüncü
-adım öznitelik çıkarımı: göz noktaları arasındaki Öklid uzaklıklarından tek bir sayı, EAR,
+öznitelik, karar. Birinci adım görüntü edinme: kameradan ya da videodan bir kare. İkinci adım yüz
+ve yüz noktaları: burası işin öğrenmeli kısmı, hazır bir sinir ağı her karede 478 nokta veriyor.
+Üçüncü adım öznitelik çıkarımı: göz noktaları arasındaki Öklid uzaklıklarından tek bir sayı, EAR,
 hesaplıyoruz. Dördüncü adım karar: kişiye özel eşik ve durum makinesi gözün kapanıp açıldığına
 karar veriyor. Son adım çıktı: sayaç, dakikadaki kırpma ve uzun kapanmada uyarı. Her adım veriyi
-sadeleştiriyor: bir kareden 478 noktaya, oradan tek bir sayıya, oradan da evet-hayır kararına.
-Bütün bu hat geliştirme bilgisayarımızda kare başına ortalama yaklaşık 16 milisaniye sürüyor,
-yani gerçek zamanlı çalışıyor.""",
+sadeleştiriyor: bir kareden 478 noktaya, oradan tek bir sayıya, oradan da açık-kapalı kararına.
+Bütün bu hat geliştirme bilgisayarımızda gerçek zamanlı çalışıyor.
+Soru gelirse: kare başına ortalama yaklaşık 16 milisaniye.""",
 )
 steps = [
-    ("1", "Görüntü edinme", "Kamera / video karesi", "1 kare", None),
-    ("2", "Yüz + noktalar", "MediaPipe: 468 + 10 iris = 478 nokta", "478 nokta", "ÖĞRENMELİ"),
-    ("3", "Öznitelik: EAR", "Öklid uzaklığı oranı", "1 sayı", "KLASİK"),
+    ("1", "Görüntü edinme", "Kamera / video karesi", "kare", None),
+    ("2", "Yüz + noktalar", "MediaPipe yüz ağı", "478 nokta", "ÖĞRENMELİ"),
+    ("3", "Öznitelik: EAR", "Öklid uzaklığı oranı", "tek sayı", "KLASİK"),
     ("4", "Karar", "Kişisel eşik + durum makinesi", "açık / kapalı", "KLASİK"),
     ("5", "Çıktı", "Sayaç, kırpma/dk, uyarı", "kırpma sayısı", None),
 ]
@@ -248,8 +248,8 @@ for i, (n, t, b, wk, badge) in enumerate(steps):
     rect(s, x, y, bw, 2.55, fill=PINK_BG if strong else WHITE, border=PINK if strong else LINE, rounded=True)
     text(s, x + 0.2, y + 0.15, 0.8, 0.6, n, 30, PINK, bold=True)
     text(s, x + 0.2, y + 0.85, bw - 0.35, 0.75, t, 18, DARK, bold=True, line_spacing=1.0)
-    text(s, x + 0.2, y + 1.6, bw - 0.35, 0.85, b, 15, MID, line_spacing=1.0)
-    text(s, x, y + 2.7, bw, 0.35, wk, 14, MID, bold=True, align=PP_ALIGN.CENTER)
+    text(s, x + 0.2, y + 1.6, bw - 0.35, 0.85, b, 16, MID, line_spacing=1.0)
+    text(s, x, y + 2.7, bw, 0.35, wk, 15, MID, bold=True, align=PP_ALIGN.CENTER)
     if badge:
         rect(s, x + 0.35, y - 0.2, bw - 0.7, 0.38, fill=PINK if strong else DARK, rounded=True, radius=0.5)
         text(
@@ -268,7 +268,7 @@ for i, (n, t, b, wk, badge) in enumerate(steps):
         )
     if i < 4:
         arrow(s, x + bw + 0.02, y + 1.27, x + bw + bg - 0.02, y + 1.27, PINK, 3)
-text(s, MX, 5.15, 12, 0.35, "Her adım veriyi sadeleştirir: kare → 478 nokta → 1 sayı → evet / hayır", 15, MID)
+text(s, MX, 5.15, 12, 0.35, "Her adım veriyi sadeleştirir: kare → noktalar → tek sayı → açık / kapalı", 16, MID)
 neden(
     s,
     MX,
@@ -281,7 +281,7 @@ neden(
 )
 
 # =============================================================================
-# 5. MEDIAPIPE + 6 NOKTA + EAR
+# 5. EAR
 # =============================================================================
 s = d.content(
     "02 Yöntem · Öznitelik",
@@ -290,14 +290,16 @@ s = d.content(
     """MediaPipe Face Landmarker bir evrişimli sinir ağı; her karede 468 yüz ve 10 iris noktası,
 toplam 478 nokta veriyor. Biz her göz için 6 nokta seçiyoruz: iki köşe, üst kapaktan iki, alt
 kapaktan iki. Bu altı noktadan EAR'ı hesaplıyoruz: iki dikey uzaklığın toplamı bölü yatay
-uzaklığın iki katı; uzaklıklar Öklid uzaklığı. Göz açıkken EAR yaklaşık 0,33; göz kapandıkça dikey
-uzaklıklar kısalıyor ve EAR 0,05'e iniyor. Gerçek bir Eyeblink8 karesinde seçtiğimiz noktalar böyle
-görünüyor; bunları elle işaretlediğimiz göz köşeleriyle karşılaştırdık, ortalama fark 1,78 piksel,
-göz yaklaşık 26 piksel geniş. Kişi kameraya yaklaşınca bütün uzaklıklar aynı oranda büyüyor, oran
-değişmiyor; yani EAR ölçekten bağımsız ve eğitim gerektirmiyor. Kısacası öğrenmeli model noktaları
-veriyor, kırpma kararı için gereken tek sayıyı biz hesaplıyoruz.
-Soru gelirse: neden dlib değil? dlib Windows'ta derleme istiyor ve göz başına yine 6 nokta
-veriyor; MediaPipe tek paket ve ifade skorlarını da veriyor. Elle hesap EK'te.""",
+uzaklığın iki katı; uzaklıklar Öklid uzaklığı. Göz açıkken EAR büyük, yaklaşık üçte bir; göz
+kapandıkça dikey uzaklıklar kısalıyor ve EAR sıfıra yaklaşıyor. Gerçek bir Eyeblink8 karesinde
+seçtiğimiz noktalar böyle görünüyor; elle işaretlediğimiz göz köşeleriyle karşılaştırdık, noktalar
+birkaç piksel içinde doğru. Kişi kameraya yaklaşınca bütün uzaklıklar aynı oranda büyüyor, oran
+değişmiyor; yani EAR ölçekten bağımsız ve eğitim gerektirmiyor. Kısacası öğrenmeli model
+noktaları veriyor, kırpma kararı için gereken tek sayıyı biz hesaplıyoruz.
+Soru gelirse: ortalama fark 1,78 piksel, göz yaklaşık 26 piksel geniş; açık göz EAR'ı yaklaşık
+0,33, kapalı 0,05; elle hesap ve ölçek türetimi EK 1'de. Neden dlib değil? dlib Windows'ta
+derleme istiyor ve göz başına yine 6 nokta veriyor; MediaPipe tek paket ve ifade skorlarını da
+veriyor.""",
 )
 rect(s, MX, 1.65, 7.3, 1.05, fill=PINK_BG, rounded=True)
 text(
@@ -316,9 +318,8 @@ image(s, IMG / "goz_semasi.png", MX, 2.85, 7.3, 2.35)
 text(s, MX, 5.32, 7.3, 0.3, "Yeşil: dikey uzaklıklar · pembe: yatay uzaklık · ‖·‖ = Öklid uzaklığı", 14, MID)
 image(s, ROOT / "results" / "index_check" / "eye_indices.png", 8.2, 1.65, 4.53, 2.05, border=True)
 text(s, 8.2, 3.75, 4.53, 0.3, "Seçilen 6 nokta, Eyeblink8 karesi", 12, LIGHT)
-stat(s, 8.2, 4.15, 1.45, 1.45, "478", "468 + 10 iris", 28, 12)
-stat(s, 9.74, 4.15, 1.45, 1.45, "6", "nokta/göz", 28, 12)
-stat(s, 11.28, 4.15, 1.45, 1.45, "1,78", "px hata", 28, 12)
+stat(s, 8.2, 4.15, 2.2, 1.45, "478", "yüz noktası", 32, 14)
+stat(s, 10.53, 4.15, 2.2, 1.45, "6", "nokta / göz", 32, 14)
 neden(
     s,
     MX,
@@ -337,16 +338,17 @@ s = d.content(
     "02 Yöntem · Karar",
     "Kişiye özel eşik ve durum makinesi",
     H,
-    """Gözü kapalı saymak için bir eşik gerekiyor, ama açık göz EAR'ı kişiden kişiye değişiyor; bizim
-veride 0,22 ile 0,31 arası. Bu yüzden eşiği kişiye göre buluyoruz; bu, uyarlanır eşiklemenin
-zamandaki karşılığı. Yüz göründükten sonra üç saniye EAR topluyoruz, en düşük yüzde yirmiyi
-atıyoruz, kalanın ortalamasının yüzde yetmişi eşik oluyor. Soldaki gerçek videoda eşik 0,153.
-Eşiğin altına inmek tek başına kırpma değil; bir karelik gürültü de olabilir. Durum makinesi
-EAR en az N ardışık kare eşiğin altında kalırsa gözü kapalı sayıyor, göz açılınca bir kırpma
-sayıyor. Bu, morfolojik açmanın tek boyutlu hâli: N'den kısa parçalar siliniyor.
-N=2 seçtik; etiketlerde ortanca kırpma 8 kare, en kısası 4 kare.
-Soru gelirse: Otsu neden değil? Üç saniyede karelerin çoğu açık göz, histogram iki tepeli
-değil. 0,70 oranının gerekçesi ve kalibrasyon süresi EK'te.""",
+    """Gözü kapalı saymak için bir eşik gerekiyor, ama açık göz EAR'ı kişiden kişiye değişiyor. Bu
+yüzden eşiği kişiye göre buluyoruz; bu, uyarlanır eşiklemenin zamandaki karşılığı. Yüz göründükten
+sonra üç saniye EAR topluyoruz, en düşük yüzde yirmiyi atıyoruz, kalanın ortalamasının yüzde
+yetmişi eşik oluyor. Soldaki grafik gerçek bir videonun ilk saniyeleri: yeşil çizgi açık göz
+değeri, kesikli çizgi eşik. Eşiğin altına inmek tek başına kırpma değil; bir karelik gürültü de
+olabilir. Durum makinesi EAR en az N ardışık kare eşiğin altında kalırsa gözü kapalı sayıyor, göz
+açılınca bir kırpma sayıyor. Bu, morfolojik açmanın tek boyutlu hâli: N'den kısa parçalar
+siliniyor. Biz N'i iki kare seçtik; gerçek kırpmalar bundan çok daha uzun sürüyor.
+Soru gelirse: açık göz EAR'ı bizim veride 0,22 ile 0,31 arası; grafikteki örnekte açık göz 0,218,
+eşik 0,153 (EK 2). Etiketlerde ortanca kırpma 8 kare, en kısası 4 kare. Otsu neden değil? Üç
+saniyede karelerin çoğu açık göz, histogram iki tepeli değil. 0,70 oranının gerekçesi EK 3'te.""",
 )
 image(s, IMG / "kalibrasyon.png", MX, 1.6, 6.0, 2.53)
 image(s, IMG / "durum_makinesi.png", 6.83, 1.6, 5.9, 2.53)
@@ -357,11 +359,7 @@ bullets(
     4.6,
     6.0,
     1.4,
-    [
-        "Yüz görülünce 3 s açık göz EAR'ı",
-        "En düşük %20 atılır (kırpılmış ortalama)",
-        "Eşik = 0,70 × açık göz (örnek: 0,153)",
-    ],
+    ["Yüz görülünce 3 s açık göz EAR'ı", "En düşük %20 atılır (kırpılmış ortalama)", "Eşik = 0,70 × açık göz"],
     16,
     gap=5,
 )
@@ -373,7 +371,7 @@ neden(
     6.1,
     SW - 2 * MX,
     0.78,
-    "Açık göz EAR'ı kişiden kişiye 0,22–0,31 arası değişiyor; tek bir sabit eşik herkese uymuyor.",
+    "Herkesin açık göz değeri farklı; tek bir sabit eşik herkese uymuyor.",
     15,
     title="Neden kalibrasyon?",
 )
@@ -390,12 +388,12 @@ s = d.content(
 eğitim verisi istemiyor ve her kararı açıklayabiliyoruz. Bunun ne kattığını görmek için tamamen
 klasik bir tabanla karşılaştırdık: OpenCV'nin Haar göz kaskadı. Haar açık gözle eğitildiği için
 kapalı gözü bulamıyor; biz de 'göz bulunamadı' durumunu kapalı saydık ve aynı durum makinesine
-verdik. Sonuç: Haar en iyi ayarında F1 0,324, bizim yöntem 0,905;
-grafikte görüldüğü gibi fark dört kişinin her birinde açık. Göz kutusu sadece kırpmada
-değil, bakış ya da ışık değişince de kayboluyor; N=1'de 2428 yanlış alarm verdi. Şimdi bunun
-nasıl koda döküldüğünü Çağan anlatacak.
-Soru gelirse: Uçtan uca ağ için 4 kişi ve 408 kırpma az;
-ağ kişileri ezberler, test için de veri kalmaz.""",
+verdik. Sonuç: Haar en iyi ayarında bile F1 0,32, bizim yöntem 0,90; grafikte görüldüğü gibi fark
+dört kişinin her birinde açık. Göz kutusu sadece kırpmada değil, bakış ya da ışık değişince de
+kayboluyor; bu yüzden çok yanlış alarm veriyor. Şimdi bunun nasıl koda döküldüğünü Çağan anlatacak.
+Soru gelirse: kişi başına değerler ve ayarlar EK 4'te (EAR 0,70 / N=2: F1 0,905; Haar en iyi N=3:
+0,324; Haar N=1'de 2428 yanlış alarm). Uçtan uca ağ için 4 kişi ve 408 kırpma az; ağ kişileri
+ezberler, test için de veri kalmaz.""",
 )
 card(
     s,
@@ -405,8 +403,8 @@ card(
     1.75,
     top_label="Öğrenmeli",
     title="MediaPipe",
-    body="Yüz ve 478 nokta: farklı yüz, ışık, poz",
-    body_size=15,
+    body="Yüz noktaları: farklı yüz, ışık, poz",
+    body_size=16,
 )
 card(
     s,
@@ -417,31 +415,20 @@ card(
     top_label="Klasik",
     title="EAR + eşik + durum makinesi",
     body="Eğitim istemez, her karar açıklanabilir",
-    body_size=15,
+    body_size=16,
     title_size=18,
 )
-image(s, IMG / "ear_haar_kisi.png", 5.25, 1.6, 7.48, 3.37)
-text(
-    s, 5.25, 4.98, 7.48, 0.3, "Kişi başına F1, tüm veri: EAR varsayılan (0,70, N=2), Haar en iyi ayarı (N=3)", 12, LIGHT
-)
-stat(s, 5.25, 5.35, 3.65, 0.85, "0,905", "EAR, varsayılan (F1)", 28, 13)
-stat(s, 9.08, 5.35, 3.65, 0.85, "0,324", "Haar, en iyi ayarı (F1)", 28, 13)
-neden(
-    s,
-    MX,
-    5.5,
-    4.4,
-    1.3,
-    "4 kişi ve 408 kırpma, uçtan uca bir ağı eğitmeye yetmez.",
-    15,
-    title="Neden uçtan uca DL değil?",
-)
+image(s, IMG / "ear_haar_kisi.png", 5.25, 1.6, 7.48, 3.0)
+text(s, 5.25, 4.62, 7.48, 0.3, "Kişi başına F1: EAR (bizim) ve klasik Haar", 13, LIGHT)
+stat(s, 5.25, 5.0, 3.65, 1.25, "0,90", "EAR (bizim) · F1", 40, 15, border=PINK)
+stat(s, 9.08, 5.0, 3.65, 1.25, "0,32", "Klasik Haar · F1", 40, 15)
+neden(s, MX, 5.5, 4.4, 1.3, "Veri küçük: uçtan uca bir ağı eğitmeye yetmez.", 15, title="Neden uçtan uca DL değil?")
 text(
     s,
     5.25,
-    6.32,
+    6.4,
     7.48,
-    0.6,
+    0.5,
     "Haar kapalı gözü bulamıyor; “göz yok = kapalı” kuralı bakışta ve ışıkta da tetikleniyor.",
     13,
     MID,
@@ -463,12 +450,12 @@ kodla arayüzde çalışan kod birebir aynı. Sonuç tablolarını ve grafikleri
 ürettik; kod stilini ruff ile denetledik. Neden Streamlit seçtik: arayüz için ayrı HTML ve
 JavaScript yazmak yerine algılama koduyla aynı dilde kaldık, böylece zamanımızı görüntü işleme
 kısmına ayırabildik.
-Soru gelirse: test kapsamı yüzde 95, ayrıntı EK'te.""",
+Soru gelirse: test kapsamı yüzde 95, ayrıntı EK 8'de.""",
 )
 rows = [
     ["Kütüphane", "Ne için?"],
     ["OpenCV", "Video okuma, çizim, Haar"],
-    ["MediaPipe", "478 yüz noktası, ifade skorları"],
+    ["MediaPipe", "Yüz noktaları, ifade skorları"],
     ["NumPy", "EAR, Öklid uzaklığı"],
     ["Streamlit", "Web arayüzü (saf Python)"],
     ["streamlit-webrtc", "Tarayıcı kamerası → Python"],
@@ -536,25 +523,19 @@ sayılırdı. Altta durum makinesinin her karede çalışan kısmı: EAR eşiği
 sayacını artırıyoruz, N'e ulaşınca durum kapalı oluyor. Göz tekrar açıldığında kapalı
 durumdaysak bir kırpma sayıyoruz; sadece kapanıyor durumundaysak bu bir gürültü düşüşüydü,
 sayılmıyor. Kodda gösteremediğimiz bir ayrıntı daha var: yüz bulunamazsa durumu değiştirmiyoruz,
-çünkü yüzün görünmemesi gözün kapalı olduğunu göstermez. Yüz yarım saniyeden uzun kaybolursa da
-yarım kalan kırpmayı iptal ediyoruz; yoksa kişi kadrajdan çıkıp dönünce sahte bir kırpma oluşurdu.""",
+çünkü yüzün görünmemesi gözün kapalı olduğunu göstermez. Yüz kısa bir süreden uzun kaybolursa da
+yarım kalan kırpmayı iptal ediyoruz; yoksa kişi kadrajdan çıkıp dönünce sahte bir kırpma oluşurdu.
+Soru gelirse: yüz kaybı sınırı yarım saniye.""",
 )
 end = code(s, MX, 1.5, 8.6, EAR_SRC, highlight=(3, 4, 7), size=15, title="src/blink/ear.py (norm = np.linalg.norm)")
 code(
-    s,
-    MX,
-    end + 0.12,
-    8.6,
-    SM_SRC,
-    highlight=(3, 4, 7),
-    size=15,
-    title="src/blink/detector.py · update() (kısaltılmış)",
+    s, MX, end + 0.12, 8.6, SM_SRC, highlight=(3, 4, 7), size=15, title="src/blink/detector.py · update() (kısaltılmış)"
 )
 label(s, 9.45, 1.6, "Ne yapıyor?", w=3.3)
 for i, (t, b) in enumerate(
     (
         ("İki dikey, bir yatay uzaklık", "Formülün aynısı"),
-        ("Bozuk geometri → NaN", "0 dönse “kapalı” sayılırdı"),
+        ("Bozuk geometri → NaN", "Sıfır dönse “kapalı” sayılırdı"),
         ("N kare eşik altı → KAPALI", "Daha kısası gürültü"),
         ("KAPALI'dan açılma → +1", "Her kırpma bir kez sayılır"),
     )
@@ -571,18 +552,19 @@ s = d.content(
     """Arayüzde iki sekme var. Solda canlı kamera: görüntünün üstünde göz noktaları, yanda kırpma
 sayısı, dakikadaki kırpma ve son kırpmanın süresi. İlk üç saniye kalibrasyon; ekranda geri sayım
 çıkıyor. Yüz yoksa ya da ortam çok karanlıksa ekranda yazıyor. Sağda video analizi: bir video
-yüklüyorsunuz, etiket dosyası varsa sistem doğru, yanlış ve kaçırılan kırpmaları ve F1'i
-hesaplıyor; işlenmiş videoyu da indirebiliyorsunuz. Örneğin eb8_09 videosunda 44 kırpma buluyor,
-eşik 0,153 çıkıyor ve F1 0,976. Kenar çubuğundan eşik oranını, N'yi ve uzun kapanma süresini
-değiştirebiliyorsunuz; ayar değişince sayaç sıfırlanmıyor. Göz 0,4 saniyeden uzun kapalı kalırsa
-ekran kırmızı çerçeveyle uyarıyor. Şimdi bunları canlı göstereceğim.""",
+yüklüyorsunuz, etiket dosyası varsa sistem doğru, yanlış ve kaçırılan kırpmaları sayıp başarıyı
+hesaplıyor; işlenmiş videoyu da indirebiliyorsunuz. Kenar çubuğundan eşik oranını, N'yi ve uzun
+kapanma süresini değiştirebiliyorsunuz; ayar değişince sayaç sıfırlanmıyor. Göz uzun süre kapalı
+kalırsa ekran kırmızı çerçeveyle uyarıyor. Şimdi bunları canlı göstereceğim.
+Soru gelirse: ekrandaki örnek eb8_09 videosu: 44 kırpma, eşik 0,153, F1 0,976 (EK 4). Uzun
+kapanma sınırı 0,4 saniye.""",
 )
 image(s, IMG / "arayuz_canli.png", MX, 1.65, 7.1, 4.0, border=True)
-text(s, MX, 5.75, 7.1, 0.35, "1 · Canlı kamera: göz noktaları, sayaç, kırpma/dk", 15, DARK, bold=True)
-text(s, MX, 6.15, 7.1, 0.6, "Ayar değişince sayaç korunur; ilk 3 s kalibrasyon geri sayımı", 13, MID)
+text(s, MX, 5.75, 7.1, 0.35, "1 · Canlı kamera: göz noktaları, sayaç, kırpma/dk", 16, DARK, bold=True)
+text(s, MX, 6.15, 7.1, 0.6, "Ayar değişince sayaç korunur; ilk 3 s kalibrasyon", 14, MID)
 image(s, IMG / "arayuz_video.png", 7.95, 1.65, 4.78, 1.84, border=True)
-text(s, 7.95, 3.6, 4.78, 0.35, "2 · Video analizi: etiket varsa P/R/F1", 15, DARK, bold=True)
-text(s, 7.95, 4.0, 4.78, 0.6, "eb8_09: 44 kırpma, eşik 0,153, F1 0,976", 13, MID)
+text(s, 7.95, 3.6, 4.78, 0.35, "2 · Video analizi", 16, DARK, bold=True)
+text(s, 7.95, 4.0, 4.78, 0.6, "Etiket varsa başarı hesaplanır", 14, MID)
 label(s, 7.95, 4.75, "Ekranda başka ne var?")
 bullets(
     s,
@@ -603,39 +585,31 @@ s = d.content(
     "Canlı demo",
     C,
     """[Demo için 3-4 dakika] Adımlar:
-1) Canlı Kamera sekmesi, Başlat. Üç saniye kameraya normal bak: 'Kameraya bakın, 3 sn' yazısı;
+1) Canlı Kamera sekmesi, Başlat. Üç saniye kameraya normal bak: 'Kameraya bakın' yazısı;
 bitince eşik yan panelde görünür. 'Kalibrasyon yüz görülünce başlıyor' de.
 2) Birkaç kez normal kırp: her kırpmada çerçeve parlar, sayaç artar.
 3) Geniş gülümse, gözler kısılsın: büyük ihtimalle yanlış bir kırpma sayılır. 'Yanlış alarmların
-yüzde 47'si buydu' de.
+en büyük nedeni buydu' de.
 4) Kenar çubuğunda ifade filtresini aç, yine gülümse: 'Gülümseme' etiketiyle bastırılır.
-5) Gözünü bir saniye kapalı tut: 'UYANIK KALIN!' uyarısı (0,4 s'den uzun kapanma).
-6) Kenar çubuğunda N'yi 2'den 3'e değiştir: sayaç sıfırlanmaz.
-7) Kamera çalışmazsa yedek: Video Analizi sekmesi, eb8_09 videosu ve etiketi: 44 kırpma,
-eşik 0,153, F1 0,976.
-Demodan sonra: 'Ne kadar iyi çalıştığını Hazan sayılarla anlatacak.'""",
+5) Gözünü bir saniye kapalı tut: 'UYANIK KALIN!' uyarısı.
+6) Kenar çubuğunda N'yi değiştir: sayaç sıfırlanmaz.
+7) Kamera çalışmazsa yedek: Video Analizi sekmesi, eb8_09 videosu ve etiketi.
+Demodan sonra: 'Ne kadar iyi çalıştığını Hazan sayılarla anlatacak.'
+Soru gelirse: yedek videonun sonucu 44 kırpma, F1 0,976 (EK 4).""",
 )
 rect(s, MX, 1.7, 6.0, 4.95, fill=PINK, rounded=True)
 text(s, MX + 0.4, 2.0, 5.3, 0.5, "CANLI DEMO", 16, WHITE, bold=True, spacing=300)
 text(s, MX + 0.4, 2.55, 5.3, 2.2, "Kamera açılıyor…", 44, WHITE, bold=True)
 text(
-    s,
-    MX + 0.4,
-    4.6,
-    5.3,
-    1.8,
-    "Kamera çalışmazsa: Video Analizi sekmesi, eb8_09 videosu (44 kırpma, F1 0,976)",
-    16,
-    WHITE,
-    line_spacing=1.1,
+    s, MX + 0.4, 4.6, 5.3, 1.8, "Kamera çalışmazsa: Video Analizi sekmesi, eb8_09 videosu", 17, WHITE, line_spacing=1.1
 )
 label(s, 7.0, 1.7, "Göstereceklerimiz")
 demo = [
-    "3 s kalibrasyon, eşik bulunur",
+    "Kalibrasyon: eşik bulunur",
     "Normal kırpma sayılır",
     "Gülümseme: yanlış alarm",
     "İfade filtresi bunu düzeltir",
-    "1 s göz kapalı: “UYANIK KALIN!”",
+    "Göz uzun kapalı: “UYANIK KALIN!”",
     "N değişir, sayaç korunur",
 ]
 for i, t in enumerate(demo):
@@ -652,23 +626,21 @@ s = d.content(
     "04 Değerlendirme · Yöntem",
     "Eyeblink8 ve dürüst ölçüm",
     H,
-    """Teşekkürler Çağan. Sistemi Eyeblink8 veri setiyle ölçtük: 4 kişi, 8 video, 408 etiketli kırpma,
-yaklaşık 40 dakika. Herkese açık, her kare etiketli ve Soukupová da aynı veriyi kullanmış. Bir
-tespit, bir etiketle artı eksi 0,2 saniye içinde çakışıyorsa doğru sayılıyor. Neden accuracy
-kullanmıyoruz? Kırpmaların olmadığı 'olay' sayılamıyor, yani doğru negatif tanımsız. Kare bazında
-bakarsak karelerin yalnız yüzde 5,2'si kırpma; hiç kırpma yok diyen bir sistem bile yüzde 94,8
-doğru olurdu. Bu yüzden kesinlik, duyarlılık ve F1 kullanıyoruz. Bir de ayarları seçtiğimiz
-veriyle test etmiyoruz: LOSO'da bir kişinin iki videosunu tümden dışarıda bırakıp ayarı kalan
-üç kişide seçiyoruz. Böylece sonuç, sistemi hiç görmemiş yeni bir kullanıcıyı temsil ediyor.
-Soru gelirse: LOVO, yani video dışarıda bırakma, aynı kişinin öbür videosu seçimde kaldığı için
-sızıntılı; ayrıntı EK'te.""",
+    """Teşekkürler Çağan. Sistemi Eyeblink8 veri setiyle ölçtük: 4 kişi, 8 video, 408 etiketli kırpma.
+Herkese açık, her kare etiketli ve Soukupová da aynı veriyi kullanmış. Bir tespit, bir etiketle
+kısa bir tolerans içinde çakışıyorsa doğru sayılıyor; etiketsiz tespit yanlış alarm, tespitsiz
+etiket kaçırma. Neden accuracy kullanmıyoruz? Karelerin yüzde 95'i zaten açık göz; hiç kırpma yok
+diyen bir sistem bile yüzde 95 doğru görünürdü. Bu yüzden kesinlik, duyarlılık ve F1 kullanıyoruz.
+Bir de ayarları seçtiğimiz veriyle test etmiyoruz: LOSO'da bir kişinin videolarını tümden dışarıda
+bırakıp ayarı kalan kişilerde seçiyoruz. Böylece sonuç, sistemi hiç görmemiş yeni bir kullanıcıyı
+temsil ediyor.
+Soru gelirse: tolerans ±0,2 saniye (6 kare); veri yaklaşık 40 dakika, 71 356 kare; kırpma kareleri
+%5,2, yani 'hep açık' %94,8 doğru (EK 4). LOVO, yani video dışarıda bırakma, sızıntılı; EK 5.""",
 )
-for i, (n, cap) in enumerate(
-    (("8", "video"), ("4", "kişi"), ("408", "etiketli kırpma"), ("~40 dk", "30 fps, 71 356 kare"))
-):
-    stat(s, MX + i * 2.05, 1.7, 1.9, 1.3, n, cap, 32, 12)
+for i, (n, cap) in enumerate((("8", "video"), ("4", "kişi"), ("408", "etiketli kırpma"))):
+    stat(s, MX + i * 2.72, 1.7, 2.58, 1.3, n, cap, 34, 15)
 image(s, IMG / "eslestirme.png", MX, 3.15, 8.05, 2.3)
-text(s, MX, 5.48, 8.05, 0.3, "Tespit ile etiket ±0,2 s toleransla birebir eşleşir (temsilî)", 12, LIGHT)
+text(s, MX, 5.48, 8.05, 0.3, "Tespit ile etiket kısa bir tolerans içinde birebir eşleşir (temsilî)", 13, LIGHT)
 card(s, 8.95, 1.7, 3.78, 2.0, top_label="Ölçütler")
 text(
     s,
@@ -691,9 +663,9 @@ card(
     3.85,
     3.78,
     1.95,
-    top_label="LOSO (4 kat)",
-    body="Ayar 3 kişide seçilir, 4. kişide test edilir. Test kişisi hiç görülmez.",
-    body_size=15,
+    top_label="LOSO",
+    body="Ayar diğer kişilerde seçilir; test kişisi hiç görülmez.",
+    body_size=16,
 )
 neden(
     s,
@@ -701,7 +673,7 @@ neden(
     5.95,
     SW - 2 * MX,
     0.88,
-    "Karelerin yalnız %5,2'si kırpma: “hiç kırpma yok” diyen sistem bile %94,8 doğru olurdu.",
+    "Karelerin %95'i zaten açık göz; “hep açık” diyen sistem bile %95 doğru görünürdü.",
     15,
     title="Neden accuracy değil?",
 )
@@ -711,138 +683,111 @@ neden(
 # =============================================================================
 s = d.content(
     "04 Değerlendirme · Sonuçlar",
-    "408 kırpmanın 385'i bulundu; yeni kişide F1 0,892",
+    "Kırpmaların çoğu bulunuyor; yeni kişide de",
     H,
-    """Varsayılan ayarımız, oran 0,70 ve N=2, tüm veride 408 kırpmanın 385'ini buluyor; 58 yanlış
-alarm ve 23 kaçırma var. F1 0,905. Asıl dürüst sayı ortadaki: kişi dışarıda bırakıldığında F1
-0,892. Klasik Haar en iyi ayarında bile 0,324'te kalıyor. Oranı 0,70 seçtik çünkü en kötü
-kişiyi koruyor: bu oranda en kötü kişinin F1'i 0,881, 0,55'te 0,795'e düşüyor. Makaleyle de
-aynı ölçüm protokolünde kıyasladık. Soukupová'nın Intraface noktalarıyla eşik yöntemi 0,779,
-bizim MediaPipe ile eşikli yöntemimiz 0,906; onların SVM yöntemi ise 0,952 ile bizden iyi. Yüz
-noktası modeli ve eşik seçimi farklı, yani koşullar birebir aynı değil. Yani eşik yöntemini geçiyoruz, SVM'i geçmiyoruz;
-makaleyi geçtik demiyoruz. Hataların nereden geldiğini Çağan anlatacak.
-Soru gelirse: tüm veride en iyi ayar 0,55 ve N=1, F1 0,920; ama test verisinde seçildiği için
-iyimser. Isı haritası ve tam karşılaştırma EK'te.""",
+    """Üç sayı akılda kalsın. Varsayılan ayarımız tüm veride kırpmaların yüzde 94'ünü buluyor. Asıl
+dürüst sayı ortadaki: sistemi hiç görmediği bir kişide test ettiğimizde F1 0,89. Klasik Haar ise en
+iyi ayarında bile 0,32'de kalıyor. Eşik oranını, en kötü kişide de iyi çalışsın diye seçtik.
+Makaleyle de karşılaştırdık: Soukupová'nın eşik yöntemini geçiyoruz, SVM yöntemini geçmiyoruz;
+koşullar da birebir aynı değil, bu yüzden makaleyi geçtik demiyoruz. Bütün tablolar EK'te.
+Hataların nereden geldiğini Çağan anlatacak.
+Soru gelirse: tüm veride 408 kırpmanın 385'i bulundu, 58 yanlış alarm, 23 kaçırma, F1 0,905;
+LOSO 369 / 50 / 39, F1 0,892 (EK 4). Neden 0,70: en kötü kişi 0,881, oran 0,55'te 0,795 (EK 3).
+Literatür: Soukupová eşik 0,779, SVM 0,952, bizim eşik 0,906 (EK 6). Tüm veride en iyi ayar 0,55
+ve N=1, F1 0,920, ama test verisinde seçildiği için iyimser.""",
 )
-stat(s, MX, 1.7, 3.9, 1.45, "0,905", "F1 · varsayılan (0,70, N=2), tüm veri", 42)
-stat(s, MX + 4.12, 1.7, 3.9, 1.45, "0,892", "F1 · LOSO, yeni kişi (dürüst sonuç)", 42, border=PINK)
-stat(s, MX + 8.24, 1.7, 3.89, 1.45, "0,324", "F1 · Haar, en iyi ayarında", 42)
-rows = [
-    ["Yöntem", "TP", "FP", "FN", "P", "R", "F1"],
-    ["EAR kalibre, varsayılan · tüm veri", "385", "58", "23", "0,869", "0,944", "0,905"],
-    ["EAR kalibre · LOSO (yeni kişi)", "369", "50", "39", "0,881", "0,904", "0,892"],
-    ["Haar, en iyi ayar (N=3) · tüm veri", "220", "730", "188", "0,232", "0,539", "0,324"],
-]
-table(s, MX, 3.4, [4.85, 1.1, 1.1, 1.1, 1.3, 1.3, 1.38], rows, size=16, row_h=0.5, highlight=(2,))
-card(
+stat(s, MX, 1.75, 3.9, 2.2, "%94", "kırpma bulundu (tüm veri)", 60, 17)
+stat(s, MX + 4.12, 1.75, 3.9, 2.2, "0,89", "F1 · hiç görülmemiş kişide (LOSO)", 60, 17, border=PINK)
+stat(s, MX + 8.24, 1.75, 3.89, 2.2, "0,32", "F1 · klasik Haar", 60, 17)
+neden(
     s,
     MX,
-    5.6,
-    6.6,
-    1.22,
-    top_label="Literatürle (IoU > 0,2 protokolü)",
-    body="Soukupová (Intraface): eşik 0,779 · SVM 0,952 — bizim eşik (MediaPipe) 0,906; koşullar farklı, ayrıntı EK 4",
-    body_size=15,
+    4.35,
+    SW - 2 * MX,
+    1.1,
+    "Ayar test kişisinde seçilmedi: sonuç, sistemi hiç görmemiş yeni bir kullanıcıyı temsil ediyor.",
+    17,
+    title="Neden asıl sayı LOSO?",
 )
-neden(s, 7.35, 5.6, 5.38, 1.22, "En kötü kişiyi koruyor: 0,881 (0,55'te 0,795).", 15, title="Neden oran 0,70?")
+text(s, MX, 5.85, 12, 0.5, "Literatürle karşılaştırma ve tüm tablolar EK'te.", 18, MID)
 
 # =============================================================================
-# 14. HATA ANALİZİ + İFADE FİLTRESİ
+# 14. HATA ANALİZİ
 # =============================================================================
 s = d.content(
     "04 Değerlendirme · Hata analizi",
-    "Yanlış alarmların %88'i iki ifadeden geliyor",
+    "Yanlış alarmların %88'i gülümseme ve aşağı bakma",
     C,
-    """58 yanlış alarmın nedenine tek tek baktık. 27'si gülümseme: yanaklar alt kapağı itiyor, göz
-kısılıyor. 24'ü aşağı bakma: üst kapak iniyor. İkisi birlikte yüzde 88. MediaPipe bu iki ifadeyi
-zaten skor olarak veriyor, biz de bir ifade filtresi yazdık. Tablodaki iki sütun aynı deneyden:
-dedektör varsayılan ayarda sabit, filtrenin eşikleri üç kişide seçilip dördüncü kişide test
-edildi. Filtre kapalıyken seçilecek bir şey yok, F1 0,905; açınca 0,929. Yanlış alarm 58'den
-20'ye indi. Ama kaçırma 23'ten 37'ye çıktı ve K2 dediğimiz kişide F1 0,884'ten 0,817'ye düştü. Bu yüzden filtre isteğe bağlı,
-varsayılan olarak kapalı; demoda açıp kapattığımız ayar buydu. Kaçırmalara da baktık: 23
-kaçırmanın 16'sında EAR eşiğe hiç inmedi, bunların çoğu gözün tam kapanmadığı yarım kırpmalar.
-Soru gelirse: neden burada 0,892 değil? 0,892 dedektörün eşik oranını ve N'sini de LOSO ile
-seçtiğimiz ayrı deney; burada dedektör sabit, yalnız filtre eşikleri seçiliyor. Filtre eşikleri
-tüm veride seçilseydi F1 0,946 olurdu, ama bu test verisinde seçildiği için iyimser.""",
+    """Yanlış alarmların nedenine tek tek baktık. Yüzde 88'i iki ifadeden geliyor: gülümsemede
+yanaklar alt kapağı itiyor, göz kısılıyor; aşağı bakınca üst kapak iniyor. Örnek karelere
+bakarsanız göz gerçekten kapanmış gibi görünüyor. MediaPipe bu iki ifadeyi zaten skor olarak
+veriyor, biz de bir ifade filtresi yazdık ve eşiklerini dürüst olsun diye yeni kişide test ettik.
+Filtre yanlış alarmları belirgin azaltıyor. Ama bir kişide gerçek kırpmaları da kaçırmaya başladı;
+bu yüzden filtre isteğe bağlı, varsayılan olarak kapalı. Demoda açıp kapattığımız ayar buydu.
+Kaçırmaların çoğu ise gözün tam kapanmadığı yarım kırpmalar.
+Soru gelirse: 58 yanlış alarmın 27'si gülümseme, 24'ü aşağı bakma. Filtrenin LOSO deneyinde
+(dedektör sabit) F1 0,905'ten 0,929'a, yanlış alarm 58'den 20'ye; kaçırma 23'ten 37'ye, K2'de F1
+0,884'ten 0,817'ye (EK 7). 23 kaçırmanın 16'sında EAR eşiğe inmedi. Burada 0,892 neden yok? O,
+dedektör ayarlarını da LOSO ile seçtiğimiz ayrı deney.""",
 )
-image(s, IMG / "fp_gulumseme.png", MX, 1.6, 3.6, 2.56, border=True)
-image(s, IMG / "fp_asagi_bakma.png", MX + 3.75, 1.6, 3.6, 2.56, border=True)
-text(s, MX, 4.2, 3.6, 0.3, "Gülümseme: 27 / 58", 15, DARK, bold=True, align=PP_ALIGN.CENTER)
-text(s, MX + 3.75, 4.2, 3.6, 0.3, "Aşağı bakma: 24 / 58", 15, DARK, bold=True, align=PP_ALIGN.CENTER)
-label(s, 8.2, 1.6, "İfade filtresi · LOSO deneyi", w=4.5)
-rows = [
-    ["", "Filtre kapalı", "Filtre açık"],
-    ["F1", "0,905", "0,929"],
-    ["Yanlış alarm (FP)", "58", "20"],
-    ["Kaçırma (FN)", "23", "37"],
-    ["K2 kişisinin F1'i", "0,884", ("0,817", PINK)],
-]
-table(s, 8.2, 1.95, [2.05, 1.24, 1.24], rows, size=15, row_h=0.47)
-text(
+image(s, IMG / "fp_gulumseme.png", MX, 1.6, 4.55, 3.24, border=True)
+image(s, IMG / "fp_asagi_bakma.png", MX + 4.7, 1.6, 4.55, 3.24, border=True)
+text(s, MX, 4.92, 4.55, 0.35, "Gülümseme", 17, DARK, bold=True, align=PP_ALIGN.CENTER)
+text(s, MX + 4.7, 4.92, 4.55, 0.35, "Aşağı bakma", 17, DARK, bold=True, align=PP_ALIGN.CENTER)
+card(
     s,
-    8.2,
-    4.37,
-    4.53,
-    0.6,
-    "Dedektör sabit (0,70, N=2); filtre eşikleri 3 kişide seçildi, 4.'de test. Bir kişide kötüleşiyor → varsayılan kapalı.",
-    13,
-    MID,
-    line_spacing=1.0,
+    9.95,
+    1.6,
+    2.78,
+    3.65,
+    top_label="İfade filtresi",
+    body="Yanlış alarmları belirgin azaltıyor, ama bir kişide kırpma kaçırdığı için varsayılan kapalı.",
+    body_size=17,
 )
 neden(
     s,
     MX,
-    5.05,
+    5.5,
     SW - 2 * MX,
     1.0,
-    "Yanlış alarmların %88'i gülümseme ve aşağı bakmadan geliyor ve MediaPipe bu ifadeleri zaten ölçüyor.",
-    16,
+    "MediaPipe bu ifadeleri zaten ölçüyor; filtre için ek bir model gerekmiyor.",
+    17,
     title="Neden ifade filtresi?",
-)
-text(
-    s,
-    MX,
-    6.25,
-    12,
-    0.6,
-    "Kaçırmalar (23): 16'sında EAR eşiğe inmedi (çoğu yarım kırpma), 4 eşleştirme, 3 N'den kısa.",
-    14,
-    MID,
 )
 
 # =============================================================================
-# 15. KISITLAR + GELECEK + AKILDA KALSIN
+# 15. KISITLAR + AKILDA KALSIN
 # =============================================================================
 s = d.content(
     "Kapanış",
     "Kısıtlar, gelecek çalışmalar ve akılda kalanlar",
     C,
-    """Kısıtlarımızı açıkça söyleyelim. Veri küçük: 4 kişi, yalnız bir video gözlüklü. Karanlıkta yüz
+    """Kısıtlarımızı açıkça söyleyelim. Veri küçük: az kişi, gözlüklü örnek çok az. Karanlıkta yüz
 bulunamayabiliyor; histogram eşitleme, örneğin CLAHE, denenebilir. Kadrajda iki kişi varsa yalnız
 biri izleniyor. Gerçek Windows bilgisayarda ve fiziksel kamerayla test edemedik. En büyük
-iyileştirme, Soukupová gibi öğrenmeli bir sınıflandırıcı; ama o da LOSO ile ölçülmeli. Akılda
-kalmasını istediğimiz dört şey sağda: altı nokta ve tek bir oran; kişiye özel eşik; gürültüyü
-atan durum makinesi; ve sonucu hiç görülmemiş kişide ölçmek. Bir not daha: veri setinde kişi
-bilgisi yoktu; videoları kişilere kıyafet, oda ve kayıt saatine bakarak biz eşledik. Son sözü
-Hazan'a bırakıyorum. Ayrıntılı tablolar ve kaynaklar sunumun sonundaki EK bölümünde; sorularda
-oraya döneceğiz.""",
+iyileştirme, Soukupová gibi öğrenmeli bir sınıflandırıcı; ama o da yeni kişide ölçülmeli. Akılda
+kalmasını istediğimiz dört şey sağda: noktalardan tek bir oran; kişiye özel eşik; gürültüyü atan
+durum makinesi; ve sonucu hiç görülmemiş kişide ölçmek, orada F1 0,89. Bir not daha: veri setinde
+kişi bilgisi yoktu; videoları kişilere kıyafet, oda ve kayıt saatine bakarak biz eşledik. Son sözü
+Hazan'a bırakıyorum.
+Soru gelirse: 4 kişi, 8 videodan yalnız biri gözlüklü. Ayrıntılı tablolar ayrı EK dosyasında.""",
 )
 rows = [
     ["Kısıt", "Gelecek çalışma"],
-    ["4 kişi, 1 gözlüklü video", "Daha geniş, gözlüklü veri"],
+    ["Küçük veri, az gözlüklü örnek", "Daha geniş, gözlüklü veri"],
     ["Karanlık ortam", "Histogram eşitleme (CLAHE)"],
     ["Kadrajda iki yüz", "Yüz takibi / kişi seçimi"],
     ["Windows + gerçek kamera", "Gerçek cihazda test"],
     ["Basit eşik kararı", "Öğrenmeli sınıflandırıcı + LOSO"],
 ]
-table(s, MX, 1.7, [3.2, 3.7], rows, size=16, row_h=0.62, align=["l", "l"], bold_cols=(0,))
+table(s, MX, 1.7, [3.4, 3.5], rows, size=16, row_h=0.62, align=["l", "l"], bold_cols=(0,))
 rect(s, 7.85, 1.7, 4.88, 5.1, fill=PINK_BG, border=PINK, rounded=True)
 label(s, 8.1, 1.9, "Akılda kalsın")
 keys = [
-    ("6 nokta + 1 oran", "EAR ölçekten bağımsız"),
-    ("Kişiye özel eşik", "3 s kalibrasyon"),
+    ("Noktalardan tek oran", "EAR ölçekten bağımsız"),
+    ("Kişiye özel eşik", "Kısa kalibrasyon"),
     ("Durum makinesi", "Gürültüyü atar, bir kez sayar"),
-    ("Dürüst ölçüm", "Yeni kişide F1 0,892"),
+    ("Dürüst ölçüm", "Yeni kişide F1 0,89"),
 ]
 for i, (t, b) in enumerate(keys):
     y = 2.35 + i * 1.1
@@ -856,9 +801,12 @@ for i, (t, b) in enumerate(keys):
 s = d.plain(
     "Sorular",
     H,
-    """Son cümlemiz: göz kırpmayı altı nokta ve bir oranla, kişiye göre ayarlayarak sayıyoruz ve ne
-kadar iyi saydığımızı hiç görmediğimiz bir kişide ölçtük. Kodun ve bütün sonuçların yer aldığı
-GitHub deposuna QR kodla ulaşabilirsiniz. Dinlediğiniz için teşekkürler; sorularınızı alabiliriz.""",
+    """Son cümlemiz: göz kırpmayı göz noktalarından tek bir oranla, kişiye göre ayarlayarak sayıyoruz
+ve ne kadar iyi saydığımızı hiç görmediğimiz bir kişide ölçtük. Kodun ve bütün sonuçların yer
+aldığı GitHub deposuna QR kodla ulaşabilirsiniz. Dinlediğiniz için teşekkürler; sorularınızı
+alabiliriz.
+Soru gelirse: ayrıntılar ayrı EK dosyasında (ek_slaytlar); ilk sayfası hangi sorunun hangi EK'te
+olduğunu gösteriyor.""",
 )
 rect(s, 0, 0, 0.28, 7.5, fill=PINK)
 text(s, 0.95, 1.0, 8.5, 0.4, "KAPANIŞ", 13, PINK, bold=True, spacing=200)
@@ -868,7 +816,7 @@ text(
     1.5,
     8.6,
     2.4,
-    "Göz kırpmayı 6 nokta ve bir oranla, kişiye göre ayarlayarak sayıyoruz; başarısını hiç görmediğimiz bir kişide ölçtük.",
+    "Göz kırpmayı göz noktalarından tek bir oranla, kişiye göre ayarlayarak sayıyoruz; başarısını hiç görmediğimiz bir kişide ölçtük.",
     30,
     DARK,
     bold=True,
@@ -879,27 +827,71 @@ text(s, 0.95, 4.5, 8, 1.2, "Teşekkürler · Sorular?", 48, PINK, bold=True)
 text(s, 0.95, 5.75, 8, 0.8, "Hazan Yezdan Yıldırım · Çağan Oban", 18, MID)
 image(s, IMG / "qr_github.png", 10.0, 2.2, 2.6, 2.6)
 text(s, 9.3, 4.9, 4.0, 0.3, "github.com/hazanyezdan/goz_kirpma_tespiti", 12, MID, align=PP_ALIGN.CENTER)
-MAIN_LAST = d.page
+assert d.page == MAIN_N, d.page
 
 # =============================================================================
-# EK (soru gelirse)
+# EK DOSYASI (soru gelirse): ayrı deste
 # =============================================================================
-s = d.content("EK 1 · EAR", "EAR elle hesap ve türetim", "", "Elle örnek ve ölçek/dönme değişmezliği.")
+e = Deck()
+
+EK_INDEX = [
+    ("EK 1", "EAR: elle hesap, nokta doğruluğu", "EAR nasıl hesaplanıyor? Noktalar ne kadar doğru?"),
+    ("EK 2", "Kalibrasyon", "Eşik nasıl bulunuyor? 3 s yeterli mi?"),
+    ("EK 3", "Ayar seçimi", "Neden oran 0,70 ve N=2?"),
+    ("EK 4", "Sonuç tabloları", "Kaç kırpma bulundu? TP / FP / FN?"),
+    ("EK 5", "Çapraz doğrulama", "LOSO nedir? Neden LOVO değil?"),
+    ("EK 6", "Literatür", "Makaleden iyi misiniz?"),
+    ("EK 7", "Hata analizi, ifade filtresi", "Yanlış alarmlar nereden? Filtre neden kapalı?"),
+    ("EK 8", "Test kapsamı", "Kod test edildi mi?"),
+    ("EK 9", "Terimler", "İngilizce karşılıklar"),
+    ("EK 10", "Kaynaklar", "Kaynakça (IEEE)"),
+]
+s = e.content(
+    EK_KICK + "İçindekiler",
+    "Hangi soru, hangi EK?",
+    "",
+    """Soru gelince buradan ilgili EK'e geçin. Her EK slaytının notunda cevapladığı soru yazıyor.""",
+)
+table(
+    s,
+    MX,
+    1.6,
+    [1.3, 4.4, 6.43],
+    [["EK", "Konu", "Hangi soruya cevap?"]] + [list(r) for r in EK_INDEX],
+    size=16,
+    row_h=0.45,
+    align=["l", "l", "l"],
+    bold_cols=(0,),
+)
+
+
+def ek(no: int, short: str, title: str, question: str, answer: str):
+    return e.content(f"{EK_KICK}EK {no} · {short}", title, "", f"Soru: {question}\nCevap özeti: {answer}")
+
+
+# EK 1 ------------------------------------------------------------------------
+s = ek(
+    1,
+    "EAR",
+    "EAR elle hesap, türetim ve nokta doğruluğu",
+    "EAR nasıl hesaplanıyor, neden ölçekten bağımsız? Noktalar ne kadar doğru? (ana sunum slayt 5)",
+    "Açık göz ≈ 0,33, kapalı ≈ 0,05; ölçek pay ve paydada sadeleşir. Seçilen noktalar elle işaretlenen köşelerden ortalama 1,78 px uzak (göz ≈ 26 px).",
+)
 rows = [
     ["Durum", "Dikeyler", "Yatay", "EAR"],
     ["Açık", "10 + 10", "30", "20 / 60 = 0,33"],
     ["Kapalı", "1,5 + 1,5", "30", "3 / 60 = 0,05"],
     ["2× yakın", "20 + 20", "60", "40 / 120 = 0,33"],
 ]
-label(s, MX, 1.7, "Elle örnek (piksel)")
-table(s, MX, 2.05, [1.5, 1.6, 1.1, 2.0], rows, size=17, row_h=0.58, highlight=(3,))
-rect(s, 7.3, 1.7, 5.43, 2.4, fill=PINK_BG, rounded=True)
+label(s, MX, 1.6, "Elle örnek (piksel)")
+table(s, MX, 1.95, [1.5, 1.6, 1.1, 2.0], rows, size=17, row_h=0.55, highlight=(3,))
+rect(s, 7.3, 1.6, 5.43, 2.3, fill=PINK_BG, rounded=True)
 text(
     s,
     7.55,
-    1.9,
+    1.8,
     5.0,
-    2.1,
+    2.0,
     ["Ölçek s ile:", "EAR(s·p) = (s‖p2−p6‖ + s‖p3−p5‖) / (2s‖p1−p4‖)", "= EAR(p)"],
     17,
     DARK,
@@ -908,20 +900,70 @@ text(
 bullets(
     s,
     MX,
-    4.6,
+    4.35,
     12.1,
-    2.3,
+    2.6,
     [
         ("Ölçek: ", "her uzaklık s ile çarpılır; pay ve payda s ile sadeleşir."),
         ("Dönme/öteleme: ", "Öklid uzaklığı katı dönüşümde değişmez; EAR da değişmez."),
         ("Paydadaki 2: ", "iki dikey ölçümün ortalaması tek yatay ölçümle oranlanır."),
         ("Sınır: ", "kafa yana dönünce (perspektif) yatay uzaklık kısalır, EAR değişir."),
+        ("Nokta doğruluğu: ", "elle işaretlenen göz köşelerinden ortalama 1,78 px uzak (göz ≈ 26 px)."),
     ],
-    17,
-    gap=8,
+    16,
+    gap=6,
 )
 
-s = d.content("EK 2 · Ayar seçimi", "Isı haritası ve neden oran 0,70?", "", "Oran × N ızgarası; en kötü kişi.")
+# EK 2 ------------------------------------------------------------------------
+s = ek(
+    2,
+    "Kalibrasyon",
+    "Kalibrasyon: eşik nasıl bulunuyor, 3 s neden yeterli?",
+    "Eşik nasıl bulunuyor? Neden sabit eşik değil? Kalibrasyon süresi yeterli mi? (ana sunum slayt 6)",
+    "Açık göz EAR'ı kişiden kişiye 0,22–0,31; örnekte 0,70 × 0,218 = 0,153. 10 s tüm veride F1'i artırıyor ama LOSO'da artırmıyor; 3 s yeterli.",
+)
+image(s, IMG / "kalibrasyon.png", MX, 1.6, 6.0, 2.53)
+rect(s, 6.83, 1.6, 5.9, 2.53, fill=PINK_BG, border=PINK, rounded=True)
+bullets(
+    s,
+    7.05,
+    1.8,
+    5.5,
+    2.3,
+    [
+        "Açık göz EAR'ı kişiden kişiye 0,22–0,31",
+        "Örnek (eb8_09): açık göz 0,218 → eşik = 0,70 × 0,218 = 0,153",
+        "Kırpılmış ortalama: en düşük %20 atılır",
+    ],
+    16,
+    gap=8,
+)
+rows = [
+    ["Süre", "Varsayılan F1", "LOVO F1", "LOSO F1", "LOSO en kötü kişi"],
+    ["3 s", "0,905", "0,901", "0,892", "0,795"],
+    ["5 s", "0,907", "0,889", "0,893", "0,828"],
+    ["10 s", "0,916", "0,904", "0,888", "0,790"],
+]
+table(s, MX, 4.35, [1.6, 2.2, 2.0, 2.0, 2.6], rows, size=16, row_h=0.47, highlight=(1,))
+text(
+    s,
+    MX,
+    6.35,
+    12.1,
+    0.5,
+    "10 s tüm veride F1'i artırıyor, LOSO'da artırmıyor ve ilk sonucu geciktiriyor. Düzeltme öncesi (süre kamera açılınca başlıyordu): LOSO 0,875.",
+    14,
+    MID,
+)
+
+# EK 3 ------------------------------------------------------------------------
+s = ek(
+    3,
+    "Ayar seçimi",
+    "Isı haritası ve neden oran 0,70?",
+    "Neden eşik oranı 0,70 ve N=2? Neden tüm veride en iyi ayarı (0,55) seçmediniz? (ana sunum slayt 6, 13)",
+    "0,70'te genel F1 biraz düşük ama en kötü kişi en yüksek: 0,881 (0,55'te 0,795). Tüm veride en iyi ayar 0,55 / N=1, F1 0,920, ama test verisinde seçildiği için iyimser.",
+)
 image(s, IMG / "isi_haritasi.png", MX, 1.6, 7.3, 3.04)
 text(
     s,
@@ -958,7 +1000,55 @@ bullets(
     gap=6,
 )
 
-s = d.content("EK 3 · Çapraz doğrulama", "LOVO ve LOSO ayrıntısı", "", "Sızıntı ve kat sonuçları.")
+# EK 4 ------------------------------------------------------------------------
+s = ek(
+    4,
+    "Sonuç tabloları",
+    "Sonuç tabloları: TP / FP / FN ve kişi başına F1",
+    "Kaç kırpma bulundu, kaç yanlış alarm var? %94, 0,89, 0,90 ve 0,32 nereden geliyor? (ana sunum slayt 7, 12, 13)",
+    "Tüm veri: 385 / 408 bulundu (%94), 58 FP, 23 FN, F1 0,905 ≈ 0,90. LOSO F1 0,892 ≈ 0,89. Haar en iyi (N=3) 0,324 ≈ 0,32.",
+)
+rows = [
+    ["Yöntem", "TP", "FP", "FN", "P", "R", "F1"],
+    ["EAR kalibre, varsayılan (0,70, N=2) · tüm veri", "385", "58", "23", "0,869", "0,944", "0,905"],
+    ["EAR kalibre · LOSO (yeni kişi)", "369", "50", "39", "0,881", "0,904", "0,892"],
+    ["Haar, en iyi ayar (N=3) · tüm veri", "220", "730", "188", "0,232", "0,539", "0,324"],
+]
+table(s, MX, 1.6, [5.33, 1.0, 1.0, 1.0, 1.25, 1.25, 1.3], rows, size=15, row_h=0.45, highlight=(2,))
+label(s, MX, 3.55, "Kişi başına F1 (slayt 7 grafiği)")
+rows = [
+    ["Kişi", "EAR", "Haar"],
+    ["K1", "0,881", "0,284"],
+    ["K2", "0,884", "0,332"],
+    ["K3", "0,946", "0,237"],
+    ["K4", "0,922", "0,531"],
+]
+table(s, MX, 3.9, [1.4, 1.6, 1.6], rows, size=15, row_h=0.45)
+bullets(
+    s,
+    5.6,
+    3.6,
+    7.13,
+    3.3,
+    [
+        "Eyeblink8: 8 video, 4 kişi, 408 kırpma, ~40 dk, 30 fps, 71 356 kare",
+        "Kırpma kareleri %5,2: “hep açık” diyen sistem %94,8 doğru görünür",
+        "Eşleştirme toleransı ±0,2 s (6 kare); bulunan kırpma 385 / 408 = %94",
+        "Haar, N=1: 2428 yanlış alarm (göz kutusu bakışta ve ışıkta kayboluyor)",
+        "Demo yedeği eb8_09: 44 kırpma, eşik 0,153, F1 0,976",
+    ],
+    14,
+    gap=6,
+)
+
+# EK 5 ------------------------------------------------------------------------
+s = ek(
+    5,
+    "Çapraz doğrulama",
+    "LOVO ve LOSO ayrıntısı",
+    "LOSO nedir, neden LOVO değil? Hangi kişide kötü? (ana sunum slayt 12, 13)",
+    "LOVO'da aynı kişinin öbür videosu ayar seçiminde kalır (sızıntı). LOSO 0,892; en kötü kat K2 0,795.",
+)
 image(s, IMG / "lovo_loso.png", MX, 1.6, 7.4, 2.61)
 rows = [
     ["Yöntem", "LOVO F1", "LOSO F1", "LOSO en kötü"],
@@ -987,7 +1077,14 @@ text(
     line_spacing=1.05,
 )
 
-s = d.content("EK 4 · Literatür", "Soukupová & Čech ile tam karşılaştırma", "", "IoU > 0,2 protokolü.")
+# EK 6 ------------------------------------------------------------------------
+s = ek(
+    6,
+    "Literatür",
+    "Soukupová & Čech ile tam karşılaştırma",
+    "Makaleden iyi misiniz? (ana sunum slayt 13)",
+    "Aynı IoU > 0,2 protokolünde eşik yöntemini geçiyoruz (0,906 > 0,779), SVM'i geçmiyoruz (0,952). Yüz noktası modeli ve eşik seçimi farklı: “makaleyi geçtik” demiyoruz.",
+)
 rows = [
     ["Yöntem", "Yüz noktası", "P", "R", "F1"],
     ["Soukupová: EAR eşik [9, 10]", "Intraface", "0,779", "0,779", "0,779"],
@@ -1011,84 +1108,56 @@ bullets(
     gap=8,
 )
 
-s = d.content(
-    "EK 5 · Kalibrasyon süresi", "Kalibrasyon süresi: 3 s neden yeterli?", "", "results/calib_sensitivity.csv."
+# EK 7 ------------------------------------------------------------------------
+s = ek(
+    7,
+    "Hata analizi",
+    "Yanlış alarmlar, ifade filtresi ve kaçırmalar",
+    "Yanlış alarmlar nereden geliyor? İfade filtresi neden varsayılan kapalı? Kaçırmalar neden? (ana sunum slayt 14)",
+    "58 yanlış alarmın 51'i (%88) gülümseme ve aşağı bakma. Filtre LOSO'da FP 58 → 20, F1 0,905 → 0,929, ama FN 23 → 37 ve K2'de F1 0,884 → 0,817; bu yüzden kapalı.",
 )
+label(s, MX, 1.6, "Yanlış alarm nedeni (58)")
 rows = [
-    ["Süre", "Varsayılan F1", "LOVO F1", "LOSO F1", "LOSO en kötü kişi"],
-    ["3 s", "0,905", "0,901", "0,892", "0,795"],
-    ["5 s", "0,907", "0,889", "0,893", "0,828"],
-    ["10 s", "0,916", "0,904", "0,888", "0,790"],
+    ["Neden", "Sayı", "Pay"],
+    ["Gülümseme", "27", "%47"],
+    ["Aşağı bakma", "24", "%41"],
+    ["Diğer", "7", "%12"],
+    ["Toplam", "58", "%100"],
 ]
-table(s, MX, 1.7, [1.6, 2.2, 2.0, 2.0, 2.6], rows, size=17, row_h=0.58, highlight=(1,))
+table(s, MX, 1.95, [2.6, 1.3, 1.3], rows, size=16, row_h=0.47, highlight=(1, 2))
+label(s, 6.83, 1.6, "İfade filtresi · LOSO deneyi", w=5.9)
+rows = [
+    ["", "Filtre kapalı", "Filtre açık"],
+    ["F1", "0,905", "0,929"],
+    ["Yanlış alarm (FP)", "58", "20"],
+    ["Kaçırma (FN)", "23", "37"],
+    ["K2 kişisinin F1'i", "0,884", ("0,817", PINK)],
+]
+table(s, 6.83, 1.95, [2.5, 1.7, 1.7], rows, size=16, row_h=0.47)
 bullets(
     s,
     MX,
-    4.3,
-    12,
-    2.5,
+    4.6,
+    12.1,
+    2.3,
     [
-        "10 s tüm veride F1'i artırıyor ama LOSO'da artırmıyor",
-        "Uzun kalibrasyon ilk sonucu geciktiriyor",
-        "Düzeltme öncesi (süre kamera açılınca başlıyordu): LOSO 0,875, LOVO 0,879",
+        "İki sütun aynı deneyden: dedektör sabit (0,70, N=2), filtre eşikleri 3 kişide seçildi, 4.'de test edildi",
+        "0,892 ayrı deney: orada dedektörün oranı ve N'si de LOSO ile seçiliyor",
+        "Filtre eşikleri tüm veride seçilseydi F1 0,946 (test verisinde seçildiği için iyimser)",
+        "Kaçırmalar (23): 16'sında EAR eşiğe inmedi (çoğu yarım kırpma), 4 eşleştirme, 3 N'den kısa",
     ],
-    17,
-    gap=10,
+    15,
+    gap=7,
 )
 
-s = d.content("EK 6 · Terimler", "Anahtar terimler: Türkçe – İngilizce", "", "Terimlerin İngilizce karşılıkları.")
-terms = [
-    ["Türkçe", "İngilizce"],
-    ["Göz kırpma", "Eye blink"],
-    ["Yüz noktası", "Facial landmark"],
-    ["Göz en-boy oranı", "Eye Aspect Ratio (EAR)"],
-    ["Uyarlanır eşikleme", "Adaptive thresholding"],
-    ["Kırpılmış ortalama", "Trimmed mean"],
-    ["Durum makinesi", "State machine"],
-    ["Morfolojik açma", "Morphological opening"],
-    ["Yüz ifadesi skorları", "Blendshapes"],
-]
-terms2 = [
-    ["Türkçe", "İngilizce"],
-    ["Doğru / yanlış pozitif", "True / false positive (TP / FP)"],
-    ["Yanlış negatif (kaçırma)", "False negative (FN)"],
-    ["Kesinlik / duyarlılık", "Precision / recall"],
-    ["Kişi dışarıda bırakma", "Leave-one-subject-out (LOSO)"],
-    ["Veri sızıntısı", "Data leakage"],
-    ["Aşırı uyum", "Overfitting"],
-    ["Canlılık testi", "Liveness detection"],
-    ["Karşılaştırma tabanı", "Baseline"],
-]
-table(s, MX, 1.7, [2.8, 3.1], terms, size=15, row_h=0.5, align=["l", "l"], bold_cols=(0,))
-table(s, 6.83, 1.7, [2.8, 3.1], terms2, size=15, row_h=0.5, align=["l", "l"], bold_cols=(0,))
-
-REFS = [
-    "[1] FHWA, “PERCLOS: A valid psychophysiological measure of alertness as assessed by psychomotor vigilance,” Tech Brief FHWA-MCRT-98-006, 1998.",
-    "[2] K. Grauman, M. Betke, J. Lombardi, J. Gips, G. R. Bradski, “Communication via eye blinks and eyebrow raises: video-based human-computer interfaces,” Univ. Access Inf. Soc., vol. 2, no. 4, pp. 359–373, 2003.",
-    "[3] S. Patel vd., “Effect of visual display unit use on blink rate and tear stability,” Optom. Vis. Sci., vol. 68, no. 11, pp. 888–892, 1991.",
-    "[4] G. Pan, L. Sun, Z. Wu, S. Lao, “Eyeblink-based anti-spoofing in face recognition from a generic webcamera,” in Proc. IEEE ICCV, 2007, pp. 1–8.",
-    "[5] R. Daza vd., “ALEBk: Feasibility study of attention level estimation via blink detection applied to e-learning,” arXiv:2112.09165, 2021.",
-    "[6] P. Viola, M. Jones, “Rapid object detection using a boosted cascade of simple features,” in Proc. IEEE CVPR, 2001.",
-    "[7] T. Drutarovsky, A. Fogelton, “Eye blink detection using variance of motion vectors,” in ECCV 2014 Workshops, LNCS vol. 8927, pp. 436–448, 2014.",
-    "[8] A. Fogelton, W. Benesova, “Eye blink detection based on motion vectors analysis,” CVIU, vol. 148, pp. 23–33, 2016.",
-]
-REFS2 = [
-    "[9] T. Soukupová, J. Čech, “Real-time eye blink detection using facial landmarks,” in Proc. 21st CVWW, 2016.",
-    "[10] T. Soukupová, “Eye blink detection using facial landmarks,” Research Report CTU-CMP-2016-05, CTU Prague, 2016.",
-    "[11] Y. Kartynnik vd., “Real-time facial surface geometry from monocular video on mobile GPUs,” CVPR Workshops (CV4ARVR), 2019.",
-    "[12] A. Ablavatski vd., “Real-time pupil tracking from monocular video for digital puppetry,” arXiv:2006.11341, 2020.",
-    "[13] C. Lugaresi vd., “MediaPipe: A framework for building perception pipelines,” arXiv:1906.08172, 2019.",
-    "[14] V. Kazemi, J. Sullivan, “One millisecond face alignment with an ensemble of regression trees,” in Proc. IEEE CVPR, 2014.",
-    "[15] N. Dalal, B. Triggs, “Histograms of oriented gradients for human detection,” in Proc. IEEE CVPR, 2005.",
-    "[16] A. Bhatt, “Blink-to-code: Real-time Morse code communication via eye blink detection and classification,” arXiv:2508.09344, 2025.",
-]
-s = d.content("EK 7 · Kaynaklar", "Kaynaklar (IEEE)", "", "IEEE biçiminde kaynakça.")
-for x, refs in ((MX, REFS), (6.85, REFS2)):
-    tb = text(s, x, 1.55, 5.95, 5.4, refs, 13, DARK, line_spacing=1.0)
-    for p in tb.text_frame.paragraphs:
-        p.space_after = Pt(4)
-
-s = d.content("EK 8 · Test", "Test kapsamı: 140 test, %95", "", "pytest + pytest-cov.")
+# EK 8 ------------------------------------------------------------------------
+s = ek(
+    8,
+    "Test",
+    "Test kapsamı: 140 test, %95",
+    "Kod test edildi mi, kapsam ne? (ana sunum slayt 8)",
+    "140 otomatik test (pytest), src/blink satır kapsamı %95; arayüz Streamlit AppTest ile.",
+)
 stat(s, MX, 1.75, 3.0, 1.6, "140", "otomatik test (pytest)", 48)
 stat(s, MX, 3.55, 3.0, 1.6, "%95", "satır kapsamı (src/blink)", 48)
 rows = [
@@ -1114,14 +1183,72 @@ bullets(
     gap=10,
 )
 
+# EK 9 ------------------------------------------------------------------------
+s = ek(9, "Terimler", "Anahtar terimler: Türkçe – İngilizce", "Bu terimin İngilizcesi ne?", "Tablodaki karşılıklar.")
+TERMS = [
+    ["Türkçe", "İngilizce"],
+    ["Göz kırpma", "Eye blink"],
+    ["Yüz noktası", "Facial landmark"],
+    ["Göz en-boy oranı", "Eye Aspect Ratio (EAR)"],
+    ["Uyarlanır eşikleme", "Adaptive thresholding"],
+    ["Kırpılmış ortalama", "Trimmed mean"],
+    ["Durum makinesi", "State machine"],
+    ["Morfolojik açma", "Morphological opening"],
+    ["Yüz ifadesi skorları", "Blendshapes"],
+]
+TERMS2 = [
+    ["Türkçe", "İngilizce"],
+    ["Doğru / yanlış pozitif", "True / false positive (TP / FP)"],
+    ["Yanlış negatif (kaçırma)", "False negative (FN)"],
+    ["Kesinlik / duyarlılık", "Precision / recall"],
+    ["Kişi dışarıda bırakma", "Leave-one-subject-out (LOSO)"],
+    ["Veri sızıntısı", "Data leakage"],
+    ["Aşırı uyum", "Overfitting"],
+    ["Canlılık testi", "Liveness detection"],
+    ["Karşılaştırma tabanı", "Baseline"],
+]
+table(s, MX, 1.7, [2.8, 3.1], TERMS, size=15, row_h=0.5, align=["l", "l"], bold_cols=(0,))
+table(s, 6.83, 1.7, [2.8, 3.1], TERMS2, size=15, row_h=0.5, align=["l", "l"], bold_cols=(0,))
+
+# EK 10 -----------------------------------------------------------------------
+REFS = [
+    "[1] FHWA, “PERCLOS: A valid psychophysiological measure of alertness as assessed by psychomotor vigilance,” Tech Brief FHWA-MCRT-98-006, 1998.",
+    "[2] K. Grauman, M. Betke, J. Lombardi, J. Gips, G. R. Bradski, “Communication via eye blinks and eyebrow raises: video-based human-computer interfaces,” Univ. Access Inf. Soc., vol. 2, no. 4, pp. 359–373, 2003.",
+    "[3] S. Patel vd., “Effect of visual display unit use on blink rate and tear stability,” Optom. Vis. Sci., vol. 68, no. 11, pp. 888–892, 1991.",
+    "[4] G. Pan, L. Sun, Z. Wu, S. Lao, “Eyeblink-based anti-spoofing in face recognition from a generic webcamera,” in Proc. IEEE ICCV, 2007, pp. 1–8.",
+    "[5] R. Daza vd., “ALEBk: Feasibility study of attention level estimation via blink detection applied to e-learning,” arXiv:2112.09165, 2021.",
+    "[6] P. Viola, M. Jones, “Rapid object detection using a boosted cascade of simple features,” in Proc. IEEE CVPR, 2001.",
+    "[7] T. Drutarovsky, A. Fogelton, “Eye blink detection using variance of motion vectors,” in ECCV 2014 Workshops, LNCS vol. 8927, pp. 436–448, 2014.",
+    "[8] A. Fogelton, W. Benesova, “Eye blink detection based on motion vectors analysis,” CVIU, vol. 148, pp. 23–33, 2016.",
+]
+REFS2 = [
+    "[9] T. Soukupová, J. Čech, “Real-time eye blink detection using facial landmarks,” in Proc. 21st CVWW, 2016.",
+    "[10] T. Soukupová, “Eye blink detection using facial landmarks,” Research Report CTU-CMP-2016-05, CTU Prague, 2016.",
+    "[11] Y. Kartynnik vd., “Real-time facial surface geometry from monocular video on mobile GPUs,” CVPR Workshops (CV4ARVR), 2019.",
+    "[12] A. Ablavatski vd., “Real-time pupil tracking from monocular video for digital puppetry,” arXiv:2006.11341, 2020.",
+    "[13] C. Lugaresi vd., “MediaPipe: A framework for building perception pipelines,” arXiv:1906.08172, 2019.",
+    "[14] V. Kazemi, J. Sullivan, “One millisecond face alignment with an ensemble of regression trees,” in Proc. IEEE CVPR, 2014.",
+    "[15] N. Dalal, B. Triggs, “Histograms of oriented gradients for human detection,” in Proc. IEEE CVPR, 2005.",
+    "[16] A. Bhatt, “Blink-to-code: Real-time Morse code communication via eye blink detection and classification,” arXiv:2508.09344, 2025.",
+]
+s = ek(
+    10,
+    "Kaynaklar",
+    "Kaynaklar (IEEE)",
+    "Bu bilgi nereden? Yayın yılı ne?",
+    "Doğrulanmış 16 kaynak; slaytlardaki [n] numaraları bu listeye karşılık gelir.",
+)
+for x, refs in ((MX, REFS), (6.85, REFS2)):
+    tb = text(s, x, 1.55, 5.95, 5.4, refs, 13, DARK, line_spacing=1.0)
+    for p in tb.text_frame.paragraphs:
+        p.space_after = Pt(4)
+
 # =============================================================================
 # Kaydet + süre tahmini
 # =============================================================================
-assert MAIN_LAST <= MAIN_MAX, MAIN_LAST
-assert d.page - MAIN_LAST <= EK_MAX, d.page - MAIN_LAST
-out = HERE / "sunum.pptx"
-d.save(out)
-print(f"Kaydedildi: {out.relative_to(ROOT)} ({d.page} sayfa; ana akış {MAIN_LAST}, EK {d.page - MAIN_LAST})")
+d.save(HERE / "sunum.pptx")
+e.save(HERE / "ek_slaytlar.pptx")
+print(f"Kaydedildi: docs/sunum/sunum.pptx ({d.page} slayt), docs/sunum/ek_slaytlar.pptx ({e.page} slayt)")
 
 
 def spoken_seconds(note: str, title: str) -> float:
@@ -1135,8 +1262,6 @@ def spoken_seconds(note: str, title: str) -> float:
 tot = {H: 0.0, C: 0.0}
 demo_by = None
 for page, title, speaker, note in d.notes:
-    if page > MAIN_LAST:
-        continue
     sec = spoken_seconds(note, title)
     if title == "Canlı demo":
         demo_by = speaker

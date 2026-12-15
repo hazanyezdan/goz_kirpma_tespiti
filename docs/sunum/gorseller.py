@@ -71,9 +71,9 @@ def kalibrasyon() -> None:
     ax.text(0.1, 0.375, "kalibrasyon (3 s)", ha="left", va="center", color=PINK, fontsize=15, weight="bold")
     ax.plot(df.time, df.ear, color=DARK, lw=1.3)
     ax.axhline(open_ear, color=GREEN, lw=1.6)
-    ax.text(8.1, open_ear + 0.03, f"açık göz {_virgul(open_ear)}", color=GREEN, va="center", fontsize=15)
+    ax.text(8.1, open_ear + 0.03, "açık göz", color=GREEN, va="center", fontsize=15)
     ax.axhline(thr, color=PINK, lw=2, ls="--")
-    ax.text(8.1, thr - 0.035, f"eşik {_virgul(thr)}", color=PINK, va="center", fontsize=15, weight="bold")
+    ax.text(8.1, thr - 0.035, "eşik", color=PINK, va="center", fontsize=15, weight="bold")
     ax.set_xlim(0, 8)
     ax.set_ylim(0, 0.41)
     ax.set_yticks([0, 0.1, 0.2, 0.3, 0.4], ["0", "0,1", "0,2", "0,3", "0,4"])
@@ -130,7 +130,7 @@ def morfolojik_acma() -> None:
     for i, v in enumerate(er):
         if v:
             op[i : i + n] = 1
-    rows = [("ham", seq), ("N = 2", op)]
+    rows = [("ham", seq), ("sonuç", op)]
     fig, ax = plt.subplots(figsize=(6.2, 1.5))
     ax.axis("off")
     for r, (name, s) in enumerate(rows):
@@ -171,10 +171,10 @@ def eslestirme() -> None:
     for a, b in preds:
         ax.add_patch(plt.Rectangle((a, 0.5), b - a, 0.5, fc=PINK, lw=0))
     ax.text(2.6, -0.2, "TP", ha="center", fontsize=15, weight="bold", color=GREEN)
-    ax.text(8.9, -0.2, "TP (±0,2 s içinde)", ha="center", fontsize=14, weight="bold", color=GREEN)
+    ax.text(8.9, -0.2, "TP (tolerans içinde)", ha="center", fontsize=14, weight="bold", color=GREEN)
     ax.text(12.75, -0.2, "FP", ha="center", fontsize=15, weight="bold", color=PINK)
     ax.text(15.6, -0.2, "FN", ha="center", fontsize=15, weight="bold", color="#C0392B")
-    ax.text(15.6, 2.35, "noktalı çerçeve: ±0,2 s tolerans", ha="center", fontsize=13, color=MID)
+    ax.text(15.6, 2.35, "noktalı çerçeve: tolerans", ha="center", fontsize=13, color=MID)
     fig.savefig(OUT / "eslestirme.png")
     plt.close(fig)
 
@@ -242,17 +242,7 @@ def kisi_f1() -> None:
     w = 0.38
     be = ax.bar(x - w / 2, e.values, w, color=PINK, label="EAR (bizim)")
     bh = ax.bar(x + w / 2, h.values, w, color="#BDBDBD", label="Haar")
-    for bars in (be, bh):
-        for b in bars:
-            ax.text(
-                b.get_x() + b.get_width() / 2,
-                b.get_height() + 0.02,
-                f"{b.get_height():.2f}".replace(".", ","),
-                ha="center",
-                va="bottom",
-                fontsize=15,
-                color=DARK,
-            )
+    del be, bh  # ana sunumda değer etiketi yok: sayılar EK 4'teki tabloda
     ax.set_xticks(x, [f"Kişi {k[1:]}" for k in e.index], fontsize=16)
     ax.set_ylim(0, 1.12)
     ax.set_yticks([0, 0.5, 1.0], ["0", "0,5", "1"], fontsize=14)
@@ -266,7 +256,7 @@ def kisi_f1() -> None:
 def goz_semasi() -> None:
     """Slayt 5: açık ve kapalı göz, 6 nokta, dikey (yeşil) ve yatay (pembe) uzaklıklar."""
     fig, axes = plt.subplots(1, 2, figsize=(7.3, 2.3))
-    durumlar = (("Açık göz · EAR ≈ 0,33", 0.33 / 0.2887), ("Kapalı göz · EAR ≈ 0,05", 0.05 / 0.2887))
+    durumlar = (("Açık göz: EAR büyük", 0.33 / 0.2887), ("Kapalı göz: EAR küçük", 0.05 / 0.2887))
     for ax, (baslik, h) in zip(axes, durumlar):
         ax.set_xlim(-0.8, 6.8)
         ax.set_ylim(-1.75, 1.95)

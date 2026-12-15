@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EK – Soru gelirse · Otomatik Göz Kırpma Tespiti</title>
+<!--
+  Sunulacak sürüm. İnternetsiz çalışır: reveal.js 5, yazı tipleri ve görseller lib/ ve img/ altında.
+  Çift tıklayıp açın.  Tuşlar: → / boşluk ileri · ← geri · S konuşmacı notları · F tam ekran · Esc genel bakış
+  Bu dosya docs/sunum/build_html.py ile üretilir; notlar build_sunum.py'deki konuşmacı notlarıyla aynıdır.
+-->
+<link rel="stylesheet" href="lib/reveal/reset.css">
+<link rel="stylesheet" href="lib/reveal/reveal.css">
+<style>
+@font-face{font-family:"Lato";font-weight:400;font-style:normal;font-display:block;src:url(lib/fonts/lato-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Lato";font-weight:400;font-style:normal;font-display:block;src:url(lib/fonts/lato-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Lato";font-weight:700;font-style:normal;font-display:block;src:url(lib/fonts/lato-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Lato";font-weight:700;font-style:normal;font-display:block;src:url(lib/fonts/lato-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"JBMono";font-weight:400;src:url(lib/fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F}
+@font-face{font-family:"JBMono";font-weight:400;src:url(lib/fonts/jetbrains-mono-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02AF}
+@font-face{font-family:"JBMono";font-weight:700;src:url(lib/fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F}
+@font-face{font-family:"JBMono";font-weight:700;src:url(lib/fonts/jetbrains-mono-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02AF}
+
+:root{
+  --pink:#D94A7A; --pink-bg:#FDF1F5; --pink-l:#FBE9EF; --pink-ll:#F7D3E0;
+  --dark:#333; --mid:#5F5F5F; --light:#858585; --line:#DDD; --code:#F6F6F6;
+  --green:#2A9D8F; --red:#C0392B; --orange:#F4A261; --ease:cubic-bezier(.22,.61,.36,1);
+}
+html,body{background:#fff}
+.reveal{font-family:"Lato","Carlito","Calibri",sans-serif;color:var(--dark);font-size:22px;line-height:1.3}
+.reveal .slides{text-align:left}
+.reveal .slides section{height:720px;box-sizing:border-box;padding:0}
+.reveal b,.reveal strong{font-weight:700}
+.reveal a{color:var(--pink);text-decoration:none}
+
+/* --- iskelet --- */
+.content{padding:34px 64px 0 64px!important}
+.kicker{font-size:16px;font-weight:700;color:var(--pink);letter-spacing:.2em;text-transform:uppercase;margin:0 0 4px}
+.reveal h2{font-size:40px;font-weight:700;color:var(--dark);margin:0 0 26px;line-height:1.15;letter-spacing:-.005em}
+.footer{position:absolute;left:64px;right:64px;top:674px;border-top:1px solid var(--line);padding-top:6px;font-size:16px;color:var(--light)}
+.reveal .ek-back{position:absolute;left:auto;right:64px;top:34px;font-size:16px;font-weight:700;letter-spacing:.05em}
+.lbl{font-size:16px;font-weight:700;color:var(--pink);letter-spacing:.15em;text-transform:uppercase;margin:0 0 8px}
+.lbl.mid{color:var(--mid)}
+.path{font-family:"JBMono",monospace;font-variant-ligatures:none;font-size:16px;font-weight:700;color:var(--mid);margin:0 0 4px}
+.path span{font-family:Lato,sans-serif;font-weight:400}
+.cap{font-size:16px;color:var(--light);margin-top:4px}
+.muted{color:var(--mid)}
+.row{display:flex;gap:16px}
+.col{display:flex;flex-direction:column;gap:14px}
+.grow{flex:1}
+
+.card{border:1px solid var(--line);border-radius:10px;background:#fff;padding:16px 20px;box-sizing:border-box}
+.card .top{font-size:16px;font-weight:700;color:var(--pink);letter-spacing:.15em;text-transform:uppercase;margin-bottom:6px}
+.card .tt{font-size:25px;font-weight:700;margin-bottom:6px}
+.card .bd{font-size:20px;color:var(--mid);line-height:1.3}
+.neden{background:var(--pink-bg);border:1.5px solid var(--pink);border-radius:10px;padding:12px 22px 14px;box-sizing:border-box}
+.neden .t{font-size:16px;font-weight:700;color:var(--pink);letter-spacing:.15em;text-transform:uppercase;margin-bottom:4px}
+.neden p{margin:0;font-size:22px;line-height:1.3}
+.stat{border:1px solid var(--line);border-radius:10px;padding:12px 20px;box-sizing:border-box;background:#fff}
+.stat.hot{border:1.5px solid var(--pink)}
+.stat .n{font-size:54px;font-weight:700;color:var(--pink);line-height:1.05;font-variant-numeric:tabular-nums}
+.stat .c{font-size:17px;color:var(--mid);margin-top:4px}
+.pinkbox{background:var(--pink-bg);border:1.5px solid var(--pink);border-radius:10px}
+
+table.t{border-collapse:collapse;width:100%;font-size:21px}
+table.t th{font-size:18px;font-weight:700;color:var(--mid);text-align:left;padding:9px 8px;border-top:2px solid var(--dark);border-bottom:1.5px solid var(--dark)}
+table.t td{padding:9px 8px;border-bottom:1px solid var(--line)}
+table.t tr:last-child td{border-bottom:2px solid var(--dark)}
+table.t .num{text-align:center}
+table.t th.num{text-align:center}
+table.t tr.hl td{background:var(--pink-bg);font-weight:700}
+table.t td.b{font-weight:700}
+table.t .pk{color:var(--pink);font-weight:700}
+
+ul.sq{list-style:none;margin:0;padding:0}
+ul.sq li{position:relative;padding-left:26px;margin:0 0 10px;font-size:22px}
+ul.sq li::before{content:"";position:absolute;left:2px;top:.42em;width:11px;height:11px;background:var(--pink)}
+
+/* --- fragman ve giriş animasyonları (ölçülü: yalnız solma + kısa kayma) --- */
+.reveal .slides section .fragment{transition:opacity .55s var(--ease),transform .55s var(--ease),visibility .55s}
+.reveal .slides section .fragment.rise{transform:translateY(14px)}
+.reveal .slides section .fragment.rise.visible{transform:none}
+/* reveal'ın kendi "grow" fragman stili, yerleşimdeki .grow (flex:1) ile çakışmasın */
+.reveal .slides section .fragment.grow{opacity:0;visibility:hidden;transform:none}
+.reveal .slides section .fragment.grow.rise{transform:translateY(14px)}
+.reveal .slides section .fragment.grow.visible{opacity:1;visibility:inherit;transform:none}
+.enter{opacity:0;transform:translateY(14px)}
+section.present .enter{animation:rise .6s var(--ease) .25s forwards}
+section.present .enter.d2{animation-delay:.5s}
+@keyframes rise{to{opacity:1;transform:none}}
+
+/* 4: işlem hattı */
+.pipe{display:flex;align-items:stretch;margin-top:30px}
+.pstep{display:flex;align-items:stretch}
+.pbox{position:relative;width:204px;height:245px;border:1px solid var(--line);border-radius:10px;padding:18px 18px;box-sizing:border-box;background:#fff}
+.pbox.k{background:var(--pink-bg);border:1.5px solid var(--pink)}
+.pbox .no{font-size:40px;font-weight:700;color:var(--pink);line-height:1}
+.pbox .tt{font-size:24px;font-weight:700;margin:16px 0 10px;line-height:1.1}
+.pbox .bd{font-size:20px;color:var(--mid);line-height:1.25}
+.pbox .out{position:absolute;left:0;right:0;bottom:-36px;text-align:center;font-size:19px;font-weight:700;color:var(--mid)}
+.badge{position:absolute;left:30px;right:30px;top:-17px;height:32px;border-radius:16px;color:#fff;font-size:16px;font-weight:700;letter-spacing:.1em;display:flex;align-items:center;justify-content:center}
+.badge.ogr{background:var(--dark)} .badge.kl{background:var(--pink)}
+.parrow{width:34px;display:flex;align-items:center;justify-content:center}
+.parrow path{stroke:var(--pink);stroke-width:3.5;fill:none;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .45s var(--ease)}
+.parrow .head{fill:var(--pink);opacity:0;transition:opacity .2s .4s}
+.pstep .pbox{opacity:0;transform:translateX(-10px);transition:opacity .5s .35s var(--ease),transform .5s .35s var(--ease)}
+.pstep.visible .parrow path{stroke-dashoffset:0}
+.pstep.visible .parrow .head{opacity:1}
+.pstep.visible .pbox{opacity:1;transform:none}
+.pstep.first .parrow{display:none}
+.reveal .slides section .fragment.pstep{opacity:1;visibility:inherit;transform:none}
+
+/* 5: göz animasyonu */
+.formula{background:var(--pink-bg);border-radius:10px;height:96px;display:flex;align-items:center;justify-content:center;font-size:31px}
+#eye{cursor:pointer}
+#eye .lidline{fill:none;stroke:var(--dark);stroke-width:3}
+#eye .v{stroke:var(--green);stroke-width:4}
+#eye .h{stroke:var(--pink);stroke-width:3.5}
+#eye .pt{fill:#F2B33D;stroke:var(--dark);stroke-width:1.5}
+#eye text{font-family:Lato,sans-serif;font-weight:700;font-size:22px;fill:var(--dark)}
+#eye .earv{font-size:40px;fill:var(--pink)}
+#eye .earl{font-size:18px;fill:var(--mid);font-weight:400}
+
+/* 6: kalibrasyon, durum makinesi, morfoloji */
+svg text{font-family:Lato,sans-serif}
+.draw{stroke-dasharray:1;stroke-dashoffset:1}
+section.present .draw{animation:draw 1.8s var(--ease) .3s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.sm rect{fill:#fff;stroke:var(--pink);stroke-width:2.5}
+.sm g text{font-size:19px;font-weight:700;fill:var(--dark)}
+.sm .kirp rect{stroke:none;fill:transparent}
+.sm .kirp text{fill:var(--pink)}
+.fragment.visible .sm .s1 rect{animation:lit 1.1s .35s both}
+.fragment.visible .sm .s1 text{animation:litt 1.1s .35s both}
+.fragment.visible .sm .s2 rect{animation:lit 1.1s 1.45s both}
+.fragment.visible .sm .s2 text{animation:litt 1.1s 1.45s both}
+.fragment.visible .sm .s3 rect{animation:lit 1.1s 2.55s both}
+.fragment.visible .sm .s3 text{animation:litt 1.1s 2.55s both}
+.fragment.visible .sm .kirp rect{animation:litstay .5s 3.65s both}
+.fragment.visible .sm .kirp text{animation:littstay .5s 3.65s both}
+@keyframes lit{0%{fill:#fff}18%,82%{fill:var(--pink)}100%{fill:#fff}}
+@keyframes litt{0%{fill:var(--dark)}18%,82%{fill:#fff}100%{fill:var(--dark)}}
+@keyframes litstay{to{fill:var(--pink)}}
+@keyframes littstay{to{fill:#fff}}
+.morph{display:grid;grid-template-columns:70px repeat(20,1fr);gap:3px 3px;align-items:center;margin-top:6px;position:relative;height:86px;align-content:start}
+.morph .rl{font-size:17px;font-weight:700;text-align:right;padding-right:8px}
+.morph .c{height:26px;border:1.5px solid var(--line);box-sizing:border-box;background:#fff}
+.morph .c.on{background:var(--pink);border-color:var(--pink)}
+.morph .tag{position:absolute;font-size:16px;color:var(--mid);transform:translateX(-50%);opacity:0}
+.fragment.visible .morph .c.noise{animation:sil .8s 1s forwards}
+.fragment.visible .morph .tag{animation:fadein .5s 1.4s forwards}
+@keyframes sil{0%{background:var(--pink);border-color:var(--pink);transform:none}50%{transform:scale(.55)}100%{background:#fff;border-color:var(--line);transform:none}}
+@keyframes fadein{to{opacity:1}}
+
+/* 7: çubuk grafik */
+.bars{position:relative;height:262px;margin:40px 0 0 46px;border-bottom:1.5px solid #BBB;display:flex;justify-content:space-around;padding:0 10px}
+.bars .grid{position:absolute;left:0;right:0;border-top:1px dashed #E3E3E3;font-size:16px;color:var(--light)}
+.bars .grid span{position:absolute;left:-42px;top:-11px;width:34px;text-align:right}
+.bgrp{display:flex;align-items:flex-end;gap:6px;position:relative;z-index:1}
+.bar{width:58px;transform-origin:bottom;transform:scaleY(0);transition:transform .8s var(--ease);position:relative}
+.bar.e{background:var(--pink)} .bar.h{background:#BDBDBD}
+.bar span{position:absolute;top:-28px;left:-10px;right:-10px;text-align:center;font-size:19px;font-weight:700;color:var(--dark);opacity:0;transition:opacity .3s}
+.fragment.visible .bar{transform:scaleY(1)}
+.fragment.visible .bar span{opacity:1;transition-delay:.75s}
+.fragment.visible .bgrp:nth-child(3) .bar{transition-delay:.12s}
+.fragment.visible .bgrp:nth-child(4) .bar{transition-delay:.24s}
+.fragment.visible .bgrp:nth-child(5) .bar{transition-delay:.36s}
+.bxl{position:absolute;bottom:-34px;left:0;right:0;text-align:center;font-size:20px;color:var(--mid)}
+.legend{display:flex;gap:26px;justify-content:center;font-size:19px;margin-left:46px}
+.legend i{display:inline-block;width:30px;height:14px;margin-right:8px;vertical-align:-1px}
+
+/* 9: kod */
+pre.code{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;font-family:"JBMono",Consolas,monospace;font-size:19px;line-height:27px;background:var(--code);border-radius:6px;margin:0;padding:10px 0;white-space:pre;overflow:hidden}
+pre.code .ln{display:block;padding:0 16px 0 22px;border-left:6px solid transparent;transition:background .35s,border-color .35s}
+pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
+.reveal pre.code .ln.fragment{opacity:1;visibility:inherit;transform:none}
+.reveal pre.code .ln.fragment.current-fragment{background:var(--pink-l);border-left-color:var(--pink)}
+.kw{color:#7B3FA0;font-weight:700}.fn{color:#1F5FAD}.st{color:#2E7D32}.nm{color:#B35C00}.cm{color:#727272}.sf{color:#1F5FAD}
+
+/* 12: eşleştirme */
+.match .tag{opacity:0;transition:opacity .4s}
+.fragment.visible .match .m1{transition-delay:.2s}
+.fragment.visible .match .m2{transition-delay:.9s}
+.fragment.visible .match .m3{transition-delay:1.6s}
+.fragment.visible .match .m4{transition-delay:2.3s}
+.fragment.visible .match .tag{opacity:1}
+
+/* 15 */
+.akil .it{display:flex;gap:16px;align-items:flex-start;margin-bottom:22px}
+.akil .no{font-size:40px;font-weight:700;color:var(--pink);line-height:1;width:30px}
+.akil .tt{font-size:25px;font-weight:700}
+.akil .bd{font-size:20px;color:var(--mid)}
+
+/* demo */
+.demo-btn{display:inline-block;background:#fff;color:var(--pink)!important;font-size:30px;font-weight:700;padding:18px 34px;border-radius:12px;box-shadow:0 2px 0 rgba(0,0,0,.08);transition:transform .2s}
+.demo-btn:hover{transform:translateY(-2px)}
+
+/* reveal kontrolleri: ince ilerleme çubuğu, küçük sayfa numarası */
+.reveal .progress{height:4px;color:var(--pink);background:rgba(0,0,0,.06)}
+.reveal .slide-number{background:transparent;color:var(--mid);font-family:Lato,sans-serif;font-size:16px;right:110px;bottom:14px}
+.reveal .controls{color:var(--pink)}
+.reveal .controls .controls-arrow{opacity:.55}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:1ms!important;animation-delay:0s!important;transition-duration:1ms!important;transition-delay:0s!important}
+}
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+<section class="content" id="icindekiler">
+  <div class="kicker">EK – Soru gelirse · İçindekiler</div><a class="ek-back" href="index.html#/sorular">↩ Ana sunum</a>
+  <h2>Hangi soru, hangi EK?</h2>
+  <table class="t" style="font-size:20px"><tr><th style="width:11%">EK</th><th style="width:36%">Konu</th><th>Hangi soruya cevap?</th></tr><tr><td class="b"><a href="#/1">EK 1</a></td><td>EAR: elle hesap, nokta doğruluğu</td><td>EAR nasıl hesaplanıyor? Noktalar ne kadar doğru?</td></tr><tr><td class="b"><a href="#/2">EK 2</a></td><td>Kalibrasyon</td><td>Eşik nasıl bulunuyor? 3 s yeterli mi?</td></tr><tr><td class="b"><a href="#/3">EK 3</a></td><td>Ayar seçimi</td><td>Neden oran 0,70 ve N=2?</td></tr><tr><td class="b"><a href="#/4">EK 4</a></td><td>Sonuç tabloları</td><td>Kaç kırpma bulundu? TP / FP / FN?</td></tr><tr><td class="b"><a href="#/5">EK 5</a></td><td>Çapraz doğrulama</td><td>LOSO nedir? Neden LOVO değil?</td></tr><tr><td class="b"><a href="#/6">EK 6</a></td><td>Literatür</td><td>Makaleden iyi misiniz?</td></tr><tr><td class="b"><a href="#/7">EK 7</a></td><td>Hata analizi, ifade filtresi</td><td>Yanlış alarmlar nereden? Filtre neden kapalı?</td></tr><tr><td class="b"><a href="#/8">EK 8</a></td><td>Test kapsamı</td><td>Kod test edildi mi?</td></tr><tr><td class="b"><a href="#/9">EK 9</a></td><td>Terimler</td><td>İngilizce karşılıklar</td></tr><tr><td class="b"><a href="#/10">EK 10</a></td><td>Kaynaklar</td><td>Kaynakça (IEEE)</td></tr></table>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p>Soru gelince buradan ilgili EK'e geçin. Her EK slaytının notunda cevapladığı soru yazıyor.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 1 · EAR</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>EAR elle hesap, türetim ve nokta doğruluğu</h2>
+  <div class="row" style="gap:30px"><div style="width:600px"><div class="lbl">Elle örnek (piksel)</div>
+<table class="t" style="font-size:22px"><tr><th>Durum</th><th class="num">Dikeyler</th><th class="num">Yatay</th><th class="num">EAR</th></tr><tr><td>Açık</td><td class="num">10 + 10</td><td class="num">30</td><td class="num">20 / 60 = 0,33</td></tr><tr><td>Kapalı</td><td class="num">1,5 + 1,5</td><td class="num">30</td><td class="num">3 / 60 = 0,05</td></tr><tr class="hl"><td>2× yakın</td><td class="num">20 + 20</td><td class="num">60</td><td class="num">40 / 120 = 0,33</td></tr></table></div>
+<div class="pinkbox grow" style="padding:20px 26px;font-size:23px;line-height:1.8;height:fit-content">Ölçek s ile:<br>EAR(s·p) = (s‖p2−p6‖ + s‖p3−p5‖) / (2s‖p1−p4‖)<br>= EAR(p)</div></div>
+<div style="margin-top:26px"><ul class="sq" style="font-size:21px"><li><b>Ölçek:</b> her uzaklık s ile çarpılır; pay ve payda s ile sadeleşir.</li><li><b>Dönme/öteleme:</b> Öklid uzaklığı katı dönüşümde değişmez; EAR da değişmez.</li><li><b>Paydadaki 2:</b> iki dikey ölçümün ortalaması tek yatay ölçümle oranlanır.</li><li><b>Sınır:</b> kafa yana dönünce (perspektif) yatay uzaklık kısalır, EAR değişir.</li><li><b>Nokta doğruluğu:</b> elle işaretlenen göz köşelerinden ortalama 1,78 px uzak (göz ≈ 26 px).</li></ul></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> EAR nasıl hesaplanıyor, neden ölçekten bağımsız? Noktalar ne kadar doğru? (ana sunum slayt 5)</p><p><b>Cevap özeti:</b> Açık göz ≈ 0,33, kapalı ≈ 0,05; ölçek pay ve paydada sadeleşir. Seçilen noktalar elle işaretlenen köşelerden ortalama 1,78 px uzak (göz ≈ 26 px).</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 2 · Kalibrasyon</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>Kalibrasyon: eşik nasıl bulunuyor, 3 s neden yeterli?</h2>
+  <div class="row" style="gap:26px"><img src="img/kalibrasyon.png" alt="Kalibrasyon grafiği" style="width:560px;display:block">
+<div class="pinkbox grow" style="padding:18px 22px"><ul class="sq" style="font-size:21px"><li>Açık göz EAR'ı kişiden kişiye 0,22–0,31</li><li>Örnek (eb8_09): açık göz 0,218 → eşik = 0,70 × 0,218 = 0,153</li><li>Kırpılmış ortalama: en düşük %20 atılır</li></ul></div></div>
+<div style="margin-top:14px;width:900px"><table class="t" style="font-size:20px"><tr><th>Süre</th><th class="num">Varsayılan F1</th><th class="num">LOVO F1</th><th class="num">LOSO F1</th><th class="num">LOSO en kötü kişi</th></tr><tr class="hl"><td>3 s</td><td class="num">0,905</td><td class="num">0,901</td><td class="num">0,892</td><td class="num">0,795</td></tr><tr><td>5 s</td><td class="num">0,907</td><td class="num">0,889</td><td class="num">0,893</td><td class="num">0,828</td></tr><tr><td>10 s</td><td class="num">0,916</td><td class="num">0,904</td><td class="num">0,888</td><td class="num">0,790</td></tr></table></div>
+<div class="cap" style="font-size:17px;margin-top:8px">10 s tüm veride F1'i artırıyor, LOSO'da artırmıyor ve ilk sonucu geciktiriyor. Düzeltme öncesi (süre kamera açılınca başlıyordu): LOSO 0,875.</div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> Eşik nasıl bulunuyor? Neden sabit eşik değil? Kalibrasyon süresi yeterli mi? (ana sunum slayt 6)</p><p><b>Cevap özeti:</b> Açık göz EAR'ı kişiden kişiye 0,22–0,31; örnekte 0,70 × 0,218 = 0,153. 10 s tüm veride F1'i artırıyor ama LOSO'da artırmıyor; 3 s yeterli.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 3 · Ayar seçimi</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>Isı haritası ve neden oran 0,70?</h2>
+  <div class="row" style="gap:30px"><div style="width:700px"><img src="img/isi_haritasi.png" alt="F1 ısı haritası" style="width:700px;display:block">
+<div class="cap">F1 ısı haritası: kalibre eşik, oran × N, tüm veri (çerçeve: varsayılan 0,70 / N=2)</div></div>
+<div class="grow"><table class="t" style="font-size:20px"><tr><th>Oran (N=2)</th><th class="num">Genel F1</th><th class="num">En kötü kişi</th></tr><tr><td>0,55</td><td class="num">0,912</td><td class="num">0,795</td></tr><tr><td>0,60</td><td class="num">0,911</td><td class="num">0,849</td></tr><tr><td>0,65</td><td class="num">0,914</td><td class="num">0,856</td></tr><tr class="hl"><td>0,70</td><td class="num">0,905</td><td class="num">0,881</td></tr><tr><td>0,75</td><td class="num">0,890</td><td class="num">0,843</td></tr><tr><td>0,80</td><td class="num">0,846</td><td class="num">0,768</td></tr></table></div></div>
+<div style="margin-top:16px"><ul class="sq" style="font-size:19px"><li>Tüm veride en iyi: 0,55 / N=1, F1 0,920 (test verisinde seçildi, iyimser)</li><li>0,70: genel F1 biraz düşük, en kötü kişi en yüksek (K1 0,881 · K2 0,884 · K3 0,946 · K4 0,922)</li><li>Sabit eşikte en iyi: 0,16 / N=2, F1 0,923; küçük gözlü testte sabit 0,21 hiç kırpma saymadı</li></ul></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> Neden eşik oranı 0,70 ve N=2? Neden tüm veride en iyi ayarı (0,55) seçmediniz? (ana sunum slayt 6, 13)</p><p><b>Cevap özeti:</b> 0,70'te genel F1 biraz düşük ama en kötü kişi en yüksek: 0,881 (0,55'te 0,795). Tüm veride en iyi ayar 0,55 / N=1, F1 0,920, ama test verisinde seçildiği için iyimser.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 4 · Sonuç tabloları</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>Sonuç tabloları: TP / FP / FN ve kişi başına F1</h2>
+  <table class="t" style="font-size:19px"><tr><th style="width:44%">Yöntem</th><th class="num">TP</th><th class="num">FP</th><th class="num">FN</th><th class="num">P</th><th class="num">R</th><th class="num">F1</th></tr><tr><td>EAR kalibre, varsayılan (0,70, N=2) · tüm veri</td><td class="num">385</td><td class="num">58</td><td class="num">23</td><td class="num">0,869</td><td class="num">0,944</td><td class="num">0,905</td></tr><tr class="hl"><td>EAR kalibre · LOSO (yeni kişi)</td><td class="num">369</td><td class="num">50</td><td class="num">39</td><td class="num">0,881</td><td class="num">0,904</td><td class="num">0,892</td></tr><tr><td>Haar, en iyi ayar (N=3) · tüm veri</td><td class="num">220</td><td class="num">730</td><td class="num">188</td><td class="num">0,232</td><td class="num">0,539</td><td class="num">0,324</td></tr></table>
+<div class="row" style="gap:30px;margin-top:18px"><div style="width:360px"><div class="lbl">Kişi başına F1 (slayt 7)</div><table class="t" style="font-size:19px"><tr><th>Kişi</th><th class="num">EAR</th><th class="num">Haar</th></tr><tr><td>K1</td><td class="num">0,881</td><td class="num">0,284</td></tr><tr><td>K2</td><td class="num">0,884</td><td class="num">0,332</td></tr><tr><td>K3</td><td class="num">0,946</td><td class="num">0,237</td></tr><tr><td>K4</td><td class="num">0,922</td><td class="num">0,531</td></tr></table></div>
+<div class="grow" style="padding-top:28px"><ul class="sq" style="font-size:18px"><li>Eyeblink8: 8 video, 4 kişi, 408 kırpma, ~40 dk, 30 fps, 71 356 kare</li><li>Kırpma kareleri %5,2: “hep açık” diyen sistem %94,8 doğru görünür</li><li>Eşleştirme toleransı ±0,2 s (6 kare); bulunan kırpma 385 / 408 = %94</li><li>Haar, N=1: 2428 yanlış alarm (göz kutusu bakışta ve ışıkta kayboluyor)</li><li>Demo yedeği eb8_09: 44 kırpma, eşik 0,153, F1 0,976</li></ul></div></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> Kaç kırpma bulundu, kaç yanlış alarm var? %94, 0,89, 0,90 ve 0,32 nereden geliyor? (ana sunum slayt 7, 12, 13)</p><p><b>Cevap özeti:</b> Tüm veri: 385 / 408 bulundu (%94), 58 FP, 23 FN, F1 0,905 ≈ 0,90. LOSO F1 0,892 ≈ 0,89. Haar en iyi (N=3) 0,324 ≈ 0,32.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 5 · Çapraz doğrulama</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>LOVO ve LOSO ayrıntısı</h2>
+  <div class="row" style="gap:30px"><div style="width:700px"><img src="img/lovo_loso.png" alt="LOVO ve LOSO katları" style="width:640px;display:block">
+<div style="margin-top:14px"><table class="t" style="font-size:20px"><tr><th>Yöntem</th><th class="num">LOVO F1</th><th class="num">LOSO F1</th><th class="num">LOSO en kötü</th></tr><tr class="hl"><td>EAR kalibre</td><td class="num">0,901</td><td class="num">0,892</td><td class="num">0,795 (K2)</td></tr><tr><td>EAR sabit eşik</td><td class="num">0,919</td><td class="num">0,895</td><td class="num">0,720 (K2)</td></tr><tr><td>Haar</td><td class="num">0,290</td><td class="num">0,294</td><td class="num">—</td></tr></table></div></div>
+<div class="grow"><table class="t" style="font-size:19px"><tr><th>LOSO katı</th><th class="num">F1</th><th class="num">Seçilen ayar</th></tr><tr><td>K1 (eb8_01, 02)</td><td class="num">0,868</td><td class="num">0,65 / N=1</td></tr><tr><td>K2 (eb8_03, 04)</td><td class="num">0,795</td><td class="num">0,55 / N=2</td></tr><tr><td>K3 (eb8_08, 09)</td><td class="num">0,959</td><td class="num">0,55 / N=1</td></tr><tr><td>K4 (eb8_10, 11)</td><td class="num">0,949</td><td class="num">0,55 / N=1</td></tr></table>
+<div style="font-size:19px;color:var(--mid);margin-top:16px;line-height:1.35">LOVO'da test kişisinin öbür videosu ayar seçiminde kalır (sızıntı). LOSO'da kişi tümden dışarıda: yeni kullanıcıyı temsil eder. Yalnız tam kırpmalarla LOSO: kalibre 0,913, sabit 0,914, Haar 0,283.</div></div></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> LOSO nedir, neden LOVO değil? Hangi kişide kötü? (ana sunum slayt 12, 13)</p><p><b>Cevap özeti:</b> LOVO'da aynı kişinin öbür videosu ayar seçiminde kalır (sızıntı). LOSO 0,892; en kötü kat K2 0,795.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 6 · Literatür</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>Soukupová &amp; Čech ile tam karşılaştırma</h2>
+  <table class="t" style="font-size:22px"><tr><th style="width:40%">Yöntem</th><th class="num">Yüz noktası</th><th class="num">P</th><th class="num">R</th><th class="num">F1</th></tr><tr><td>Soukupová: EAR eşik [9, 10]</td><td class="num">Intraface</td><td class="num">0,779</td><td class="num">0,779</td><td class="num">0,779</td></tr><tr class="hl"><td>Soukupová: EAR + SVM [9, 10]</td><td class="num">Intraface</td><td class="num">0,943</td><td class="num">0,962</td><td class="num pk">0,952</td></tr><tr><td>Bizim: EAR sabit eşik (0,16, N=1)</td><td class="num">MediaPipe</td><td class="num">0,893</td><td class="num">0,919</td><td class="num">0,906</td></tr><tr><td>Bizim: EAR kalibre, varsayılan</td><td class="num">MediaPipe</td><td class="num">0,858</td><td class="num">0,931</td><td class="num">0,893</td></tr></table>
+<div style="margin-top:26px"><ul class="sq" style="font-size:20px"><li>Protokol tezden: aralık IoU &gt; 0,2, birebir eşleşme. Bizim ±0,2 s protokolde: 0,918 ve 0,905</li><li>Soukupová eşiği (0,08) test verisinde en iyi F1'e göre seçilmiş; SVM 13 karelik EAR penceresiyle başka veride eğitilmiş</li><li>Tez 394 kırpma sayıyor, biz 408: koşul birebir aynı değil; “makaleyi geçtik” demiyoruz</li></ul></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> Makaleden iyi misiniz? (ana sunum slayt 13)</p><p><b>Cevap özeti:</b> Aynı IoU &gt; 0,2 protokolünde eşik yöntemini geçiyoruz (0,906 &gt; 0,779), SVM'i geçmiyoruz (0,952). Yüz noktası modeli ve eşik seçimi farklı: “makaleyi geçtik” demiyoruz.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 7 · Hata analizi</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>Yanlış alarmlar, ifade filtresi ve kaçırmalar</h2>
+  <div class="row" style="gap:40px"><div style="width:480px"><div class="lbl">Yanlış alarm nedeni (58)</div><table class="t" style="font-size:19px"><tr><th>Neden</th><th class="num">Sayı</th><th class="num">Pay</th></tr><tr class="hl"><td>Gülümseme</td><td class="num">27</td><td class="num">%47</td></tr><tr class="hl"><td>Aşağı bakma</td><td class="num">24</td><td class="num">%41</td></tr><tr><td>Diğer</td><td class="num">7</td><td class="num">%12</td></tr><tr><td>Toplam</td><td class="num">58</td><td class="num">%100</td></tr></table></div>
+<div class="grow"><div class="lbl">İfade filtresi · LOSO deneyi</div><table class="t" style="font-size:19px"><tr><th></th><th class="num">Filtre kapalı</th><th class="num">Filtre açık</th></tr><tr><td>F1</td><td class="num">0,905</td><td class="num">0,929</td></tr><tr><td>Yanlış alarm (FP)</td><td class="num">58</td><td class="num">20</td></tr><tr><td>Kaçırma (FN)</td><td class="num">23</td><td class="num">37</td></tr><tr><td>K2 kişisinin F1'i</td><td class="num">0,884</td><td class="num pk">0,817</td></tr></table></div></div>
+<div style="margin-top:20px"><ul class="sq" style="font-size:19px"><li>İki sütun aynı deneyden: dedektör sabit (0,70, N=2), filtre eşikleri 3 kişide seçildi, 4.'de test edildi</li><li>0,892 ayrı deney: orada dedektörün oranı ve N'si de LOSO ile seçiliyor</li><li>Filtre eşikleri tüm veride seçilseydi F1 0,946 (test verisinde seçildiği için iyimser)</li><li>Kaçırmalar (23): 16'sında EAR eşiğe inmedi (çoğu yarım kırpma), 4 eşleştirme, 3 N'den kısa</li></ul></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> Yanlış alarmlar nereden geliyor? İfade filtresi neden varsayılan kapalı? Kaçırmalar neden? (ana sunum slayt 14)</p><p><b>Cevap özeti:</b> 58 yanlış alarmın 51'i (%88) gülümseme ve aşağı bakma. Filtre LOSO'da FP 58 → 20, F1 0,905 → 0,929, ama FN 23 → 37 ve K2'de F1 0,884 → 0,817; bu yüzden kapalı.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 8 · Test</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>Test kapsamı: 140 test, %95</h2>
+  <div class="row" style="gap:30px"><div class="col" style="width:280px"><div class="stat"><div class="n">140</div><div class="c">otomatik test (pytest)</div></div><div class="stat"><div class="n">%95</div><div class="c">satır kapsamı (src/blink)</div></div></div>
+<div style="width:520px"><table class="t" style="font-size:19px"><tr><th>Modül</th><th class="num">Kapsam</th></tr><tr><td>ear, config, expression, metrics</td><td class="num">%100</td></tr><tr><td>calibration</td><td class="num">%98</td></tr><tr><td>detector</td><td class="num">%97</td></tr><tr><td>baseline_haar</td><td class="num">%96</td></tr><tr><td>labels</td><td class="num">%95</td></tr><tr><td>pipeline</td><td class="num">%94</td></tr><tr><td>landmarks</td><td class="num">%93</td></tr><tr><td>video</td><td class="num">%87</td></tr></table></div>
+<div class="grow"><ul class="sq" style="font-size:21px"><li>EAR, durum makinesi</li><li>Eşleştirme, P/R/F1</li><li>Uç durumlar</li><li>Arayüz (AppTest)</li></ul></div></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> Kod test edildi mi, kapsam ne? (ana sunum slayt 8)</p><p><b>Cevap özeti:</b> 140 otomatik test (pytest), src/blink satır kapsamı %95; arayüz Streamlit AppTest ile.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 9 · Terimler</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>Anahtar terimler: Türkçe – İngilizce</h2>
+  <div class="row" style="gap:30px"><div class="grow"><table class="t" style="font-size:19px"><tr><th style="width:46%">Türkçe</th><th>İngilizce</th></tr><tr><td class="b">Göz kırpma</td><td>Eye blink</td></tr><tr><td class="b">Yüz noktası</td><td>Facial landmark</td></tr><tr><td class="b">Göz en-boy oranı</td><td>Eye Aspect Ratio (EAR)</td></tr><tr><td class="b">Uyarlanır eşikleme</td><td>Adaptive thresholding</td></tr><tr><td class="b">Kırpılmış ortalama</td><td>Trimmed mean</td></tr><tr><td class="b">Durum makinesi</td><td>State machine</td></tr><tr><td class="b">Morfolojik açma</td><td>Morphological opening</td></tr><tr><td class="b">Yüz ifadesi skorları</td><td>Blendshapes</td></tr></table></div><div class="grow"><table class="t" style="font-size:19px"><tr><th style="width:46%">Türkçe</th><th>İngilizce</th></tr><tr><td class="b">Doğru / yanlış pozitif</td><td>True / false positive (TP / FP)</td></tr><tr><td class="b">Yanlış negatif (kaçırma)</td><td>False negative (FN)</td></tr><tr><td class="b">Kesinlik / duyarlılık</td><td>Precision / recall</td></tr><tr><td class="b">Kişi dışarıda bırakma</td><td>Leave-one-subject-out (LOSO)</td></tr><tr><td class="b">Veri sızıntısı</td><td>Data leakage</td></tr><tr><td class="b">Aşırı uyum</td><td>Overfitting</td></tr><tr><td class="b">Canlılık testi</td><td>Liveness detection</td></tr><tr><td class="b">Karşılaştırma tabanı</td><td>Baseline</td></tr></table></div></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> Bu terimin İngilizcesi ne?</p><p><b>Cevap özeti:</b> Tablodaki karşılıklar.</p></aside>
+</section>
+<section class="content">
+  <div class="kicker">EK – Soru gelirse · EK 10 · Kaynaklar</div><a class="ek-back" href="#/0">↩ İçindekiler</a>
+  <h2>Kaynaklar (IEEE)</h2>
+  <div class="row" style="gap:34px;font-size:16.5px;line-height:1.3;margin-top:-8px"><div class="grow"><p style="margin:0 0 9px">[1] FHWA, “PERCLOS: A valid psychophysiological measure of alertness as assessed by psychomotor vigilance,” Tech Brief FHWA-MCRT-98-006, 1998.</p><p style="margin:0 0 9px">[2] K. Grauman, M. Betke, J. Lombardi, J. Gips, G. R. Bradski, “Communication via eye blinks and eyebrow raises: video-based human-computer interfaces,” Univ. Access Inf. Soc., vol. 2, no. 4, pp. 359–373, 2003.</p><p style="margin:0 0 9px">[3] S. Patel vd., “Effect of visual display unit use on blink rate and tear stability,” Optom. Vis. Sci., vol. 68, no. 11, pp. 888–892, 1991.</p><p style="margin:0 0 9px">[4] G. Pan, L. Sun, Z. Wu, S. Lao, “Eyeblink-based anti-spoofing in face recognition from a generic webcamera,” in Proc. IEEE ICCV, 2007, pp. 1–8.</p><p style="margin:0 0 9px">[5] R. Daza vd., “ALEBk: Feasibility study of attention level estimation via blink detection applied to e-learning,” arXiv:2112.09165, 2021.</p><p style="margin:0 0 9px">[6] P. Viola, M. Jones, “Rapid object detection using a boosted cascade of simple features,” in Proc. IEEE CVPR, 2001.</p><p style="margin:0 0 9px">[7] T. Drutarovsky, A. Fogelton, “Eye blink detection using variance of motion vectors,” in ECCV 2014 Workshops, LNCS vol. 8927, pp. 436–448, 2014.</p><p style="margin:0 0 9px">[8] A. Fogelton, W. Benesova, “Eye blink detection based on motion vectors analysis,” CVIU, vol. 148, pp. 23–33, 2016.</p></div><div class="grow"><p style="margin:0 0 9px">[9] T. Soukupová, J. Čech, “Real-time eye blink detection using facial landmarks,” in Proc. 21st CVWW, 2016.</p><p style="margin:0 0 9px">[10] T. Soukupová, “Eye blink detection using facial landmarks,” Research Report CTU-CMP-2016-05, CTU Prague, 2016.</p><p style="margin:0 0 9px">[11] Y. Kartynnik vd., “Real-time facial surface geometry from monocular video on mobile GPUs,” CVPR Workshops (CV4ARVR), 2019.</p><p style="margin:0 0 9px">[12] A. Ablavatski vd., “Real-time pupil tracking from monocular video for digital puppetry,” arXiv:2006.11341, 2020.</p><p style="margin:0 0 9px">[13] C. Lugaresi vd., “MediaPipe: A framework for building perception pipelines,” arXiv:1906.08172, 2019.</p><p style="margin:0 0 9px">[14] V. Kazemi, J. Sullivan, “One millisecond face alignment with an ensemble of regression trees,” in Proc. IEEE CVPR, 2014.</p><p style="margin:0 0 9px">[15] N. Dalal, B. Triggs, “Histograms of oriented gradients for human detection,” in Proc. IEEE CVPR, 2005.</p><p style="margin:0 0 9px">[16] A. Bhatt, “Blink-to-code: Real-time Morse code communication via eye blink detection and classification,” arXiv:2508.09344, 2025.</p></div></div>
+  <aside class="notes"><p><b>EK (soru gelirse)</b></p><p><b>Soru:</b> Bu bilgi nereden? Yayın yılı ne?</p><p><b>Cevap özeti:</b> Doğrulanmış 16 kaynak; slaytlardaki [n] numaraları bu listeye karşılık gelir.</p></aside>
+</section>
+
+
+</div></div>
+
+<script src="lib/reveal/reveal.js"></script>
+<script src="lib/reveal/plugin/notes/notes.js"></script>
+<script>
+(function () {
+  // Altbilgi: her içerik slaydına aynı satır (sayfa numarası reveal'ın sağ alt köşesinde).
+  document.querySelectorAll('section.content').forEach(function (s) {
+    var f = document.createElement('div');
+    f.className = 'footer';
+    f.textContent = 'Sayısal Görüntü İşleme · Göz Kırpma Tespiti';
+    s.appendChild(f);
+  });
+
+  // Slayt 6: morfolojik açma şeridi (ham dizi; tek karelik parçalar silinir).
+  var seq = [0,0,1,0,0,1,1,1,1,1,0,0,0,1,0,1,1,1,0,0];
+  var noise = [2, 13];
+  var m = document.getElementById('morph');
+  if (m) {
+  function rowHtml(label, isOut) {
+    var h = '<div class="rl">' + label + '</div>';
+    seq.forEach(function (v, i) {
+      var cls = 'c' + (v ? ' on' : '') + (isOut && noise.indexOf(i) >= 0 ? ' noise' : '');
+      h += '<div class="' + cls + '"></div>';
+    });
+    return h;
+  }
+  m.innerHTML = rowHtml('ham', false) + rowHtml('sonuç', true);
+  noise.forEach(function (i) {
+    var t = document.createElement('div');
+    t.className = 'tag';
+    t.textContent = '↑ silindi';
+    // 70 px etiket sütunu + hücre genişliği (grid: 20 eşit hücre)
+    t.style.left = 'calc(73px + (100% - 73px) * ' + ((i + 0.5) / 20).toFixed(4) + ')';
+    t.style.top = '60px';
+    m.appendChild(t);
+  });
+  }
+
+  // Slayt 5: göz kapanıyor, EAR 0,33 → 0,05 (gerçek geometri: EAR = 2·dikey / (2·yatay)).
+  var W = 380, X0 = 40, CY = 135, K = Math.sin(Math.PI / 3);
+  function earFromH(h) { return (2 * h * K) / W; }          // iki dikey eşit: (v+v)/(2W)
+  function hFromEar(e) { return e * W / (2 * K); }
+  function eyeAt(h) {
+    var up = [], lo = [];
+    for (var i = 0; i <= 48; i++) {
+      var x = X0 + W * i / 48, y = h * Math.sin(Math.PI * i / 48);
+      up.push(x.toFixed(1) + ' ' + (CY - y).toFixed(1));
+      lo.push(x.toFixed(1) + ' ' + (CY + y).toFixed(1));
+    }
+    var d = 'M' + up.join(' L') + ' L' + lo.reverse().join(' L') + ' Z';
+    ['eye-fill', 'eyeclip-p', 'eye-lid'].forEach(function (id) { document.getElementById(id).setAttribute('d', d); });
+    var px = [X0 + W / 3, X0 + 2 * W / 3], dy = h * K;
+    var v1 = document.getElementById('eye-v1'), v2 = document.getElementById('eye-v2');
+    [v1, v2].forEach(function (v, k) { v.setAttribute('x1', px[k]); v.setAttribute('x2', px[k]); v.setAttribute('y1', CY - dy); v.setAttribute('y2', CY + dy); });
+    var pts = [['p1', X0, CY, -26, 7], ['p4', X0 + W, CY, 26, 7],
+               ['p2', px[0], CY - dy, 0, -14], ['p3', px[1], CY - dy, 0, -14],
+               ['p6', px[0], CY + dy, 0, 30], ['p5', px[1], CY + dy, 0, 30]];
+    var g = '';
+    pts.forEach(function (p) {
+      g += '<circle class="pt" cx="' + p[1] + '" cy="' + p[2] + '" r="7"/>' +
+           '<text x="' + (p[1] + p[3]) + '" y="' + (p[2] + p[4]) + '" text-anchor="middle">' + p[0] + '</text>';
+    });
+    document.getElementById('eye-pts').innerHTML = g;
+    var e = earFromH(h);
+    document.getElementById('eye-bar').setAttribute('width', (140 * Math.min(e / 0.35, 1)).toFixed(1));
+    document.getElementById('eye-state').textContent = e > 0.2 ? 'Açık göz: EAR büyük' : (e < 0.07 ? 'Kapalı göz: EAR küçük' : 'Kapanıyor…');
+  }
+  var H_OPEN = hFromEar(0.33), H_CLOSED = hFromEar(0.05), eyeRun = 0;
+  var hasEye = !!document.getElementById('eye');
+  if (hasEye) eyeAt(H_OPEN);
+  function playEye() {
+    var run = ++eyeRun, t0 = null, D = 1500, WAIT = 700;
+    eyeAt(H_OPEN);
+    function step(ts) {
+      if (run !== eyeRun) return;
+      if (t0 === null) t0 = ts;
+      var t = Math.min(Math.max((ts - t0 - WAIT) / D, 0), 1);
+      var k = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      eyeAt(H_OPEN + (H_CLOSED - H_OPEN) * k);
+      if (t < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  if (hasEye) document.getElementById('eye').addEventListener('click', function (ev) { ev.stopPropagation(); playEye(); });
+
+  // Slayt 13: sayılar 0'dan hedefe sayar.
+  function countUp(sec) {
+    sec.querySelectorAll('[data-count]').forEach(function (el) {
+      var target = parseFloat(el.dataset.count.replace(',', '.')), t0 = null, D = 1300;
+      var pre = el.dataset.pre || '', dec = parseInt(el.dataset.dec || '2', 10);
+      function fmt(v) { return pre + v.toFixed(dec).replace('.', ','); }
+      function step(ts) {
+        if (t0 === null) t0 = ts;
+        var t = Math.min((ts - t0) / D, 1), k = 1 - Math.pow(1 - t, 3);
+        el.textContent = fmt(target * k);
+        if (t < 1) requestAnimationFrame(step);
+      }
+      el.textContent = fmt(0);
+      requestAnimationFrame(step);
+    });
+  }
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  Reveal.initialize({
+    width: 1280, height: 720, margin: 0.03, minScale: 0.2, maxScale: 2.5,
+    center: false, hash: true, history: false, respondToHashChanges: true,
+    transition: 'fade', transitionSpeed: 'default', backgroundTransition: 'fade',
+    progress: true, slideNumber: 'c/t', controls: true, controlsTutorial: false,
+    controlsLayout: 'bottom-right', fragmentInURL: false, pdfSeparateFragments: false,
+    plugins: [RevealNotes]
+  }).then(function () {
+    function onSlide(sec) { if (!reduce && sec && sec.id === 'sonuclar') countUp(sec); }
+    onSlide(Reveal.getCurrentSlide());
+    Reveal.on('slidechanged', function (e) { onSlide(e.currentSlide); });
+    Reveal.on('fragmentshown', function (e) {
+      if (e.fragment.dataset.anim === 'eye') { if (reduce) eyeAt(H_CLOSED); else playEye(); }
+    });
+    Reveal.on('fragmenthidden', function (e) {
+      if (e.fragment.dataset.anim === 'eye') { eyeRun++; eyeAt(H_OPEN); }
+    });
+  });
+})();
+</script>
+</body>
+</html>

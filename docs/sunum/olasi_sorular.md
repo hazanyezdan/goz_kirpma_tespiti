@@ -2,7 +2,7 @@
 
 Sunumda hocanın sorabileceği sorular. Cevaplar sesli söylenecek kadar kısa. Bütün sayılar
 `results/` altındaki CSV'lerden ve README'den alındı. Köşeli parantezdeki numaralar sunumun
-EK 7 slaytındaki kaynakçayı gösterir.
+ayrı EK dosyasının (ek_slaytlar) EK 10 slaytındaki kaynakçayı gösterir. Her sorunun ayrıntılı tablosu EK dosyasının ilk sayfasındaki listede.
 
 ---
 

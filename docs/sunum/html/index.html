@@ -38,7 +38,7 @@ html,body{background:#fff}
 .kicker{font-size:16px;font-weight:700;color:var(--pink);letter-spacing:.2em;text-transform:uppercase;margin:0 0 4px}
 .reveal h2{font-size:40px;font-weight:700;color:var(--dark);margin:0 0 26px;line-height:1.15;letter-spacing:-.005em}
 .footer{position:absolute;left:64px;right:64px;top:674px;border-top:1px solid var(--line);padding-top:6px;font-size:16px;color:var(--light)}
-.ek-back{position:absolute;right:64px;top:34px;font-size:16px;font-weight:700;letter-spacing:.05em}
+.reveal .ek-back{position:absolute;left:auto;right:64px;top:34px;font-size:16px;font-weight:700;letter-spacing:.05em}
 .lbl{font-size:16px;font-weight:700;color:var(--pink);letter-spacing:.15em;text-transform:uppercase;margin:0 0 8px}
 .lbl.mid{color:var(--mid)}
 .path{font-family:"JBMono",monospace;font-variant-ligatures:none;font-size:16px;font-weight:700;color:var(--mid);margin:0 0 4px}
@@ -80,6 +80,10 @@ ul.sq li::before{content:"";position:absolute;left:2px;top:.42em;width:11px;heig
 .reveal .slides section .fragment{transition:opacity .55s var(--ease),transform .55s var(--ease),visibility .55s}
 .reveal .slides section .fragment.rise{transform:translateY(14px)}
 .reveal .slides section .fragment.rise.visible{transform:none}
+/* reveal'ın kendi "grow" fragman stili, yerleşimdeki .grow (flex:1) ile çakışmasın */
+.reveal .slides section .fragment.grow{opacity:0;visibility:hidden;transform:none}
+.reveal .slides section .fragment.grow.rise{transform:translateY(14px)}
+.reveal .slides section .fragment.grow.visible{opacity:1;visibility:inherit;transform:none}
 .enter{opacity:0;transform:translateY(14px)}
 section.present .enter{animation:rise .6s var(--ease) .25s forwards}
 section.present .enter.d2{animation-delay:.5s}
@@ -204,6 +208,7 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
 </head>
 <body>
 <div class="reveal"><div class="slides">
+<!--ANA-->
 
 <!-- =================================================================== 1 KAPAK -->
 <section id="kapak" data-transition="fade">
@@ -221,7 +226,6 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     <b>Çağan Oban</b> <span class="muted">&nbsp; 1230606044</span></div>
   <img src="img/qr_github.png" alt="GitHub QR" style="position:absolute;left:974px;top:350px;width:232px;height:232px;image-rendering:pixelated">
   <div style="position:absolute;left:900px;top:592px;width:380px;text-align:center;font-size:16px;color:var(--mid)">github.com/hazanyezdan/goz_kirpma_tespiti</div>
-  <a href="#/ek" style="position:absolute;right:40px;bottom:22px;font-size:16px;font-weight:700;letter-spacing:.08em">EK SLAYTLAR →</a>
   <aside class="notes"><p><b>Anlatan: Hazan</b> · ~19 sn</p><p>Herkese merhaba. Ben Hazan Yezdan Yıldırım, arkadaşım Çağan Oban. Projemiz bir kameradan ya da videodan göz kırpmalarını otomatik sayan bir sistem. Ben problemi ve yöntemi, Çağan uygulamayı ve canlı demoyu anlatacak; sonuçları birlikte anlatacağız. Kodun tamamı GitHub'da, QR kodla açabilirsiniz.</p></aside>
 </section>
 
@@ -233,27 +237,27 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     <div class="card grow enter" style="display:flex;flex-direction:column">
       <div style="font-size:37px;font-weight:700;color:var(--pink)">01</div>
       <div class="tt" style="margin-top:14px;font-size:26px;line-height:1.1;min-height:60px">Sürücü yorgunluğu</div>
-      <div class="bd grow" style="font-size:21px">PERCLOS: gözün ≥%80 kapalı kaldığı süre oranı uyanıklıkla ilişkili</div>
-      <div class="cap" style="border-top:1px solid var(--line);padding-top:8px">[1] FHWA, 1998</div></div>
+      <div class="bd grow" style="font-size:21px">Gözün uzun süre kapalı kalması yorgunluğun işareti</div>
+      <div class="cap" style="border-top:1px solid var(--line);padding-top:8px">[1]</div></div>
     <div class="card grow fragment rise" data-fragment-index="1" style="display:flex;flex-direction:column">
       <div style="font-size:37px;font-weight:700;color:var(--pink)">02</div>
       <div class="tt" style="margin-top:14px;font-size:26px;line-height:1.1;min-height:60px">Hasta takibi ve iletişim</div>
-      <div class="bd grow" style="font-size:21px">Konuşamayan hasta kırpmayla komut verir; ALS için ön çalışmalar var</div>
-      <div class="cap" style="border-top:1px solid var(--line);padding-top:8px">[2] Grauman vd., 2003 · [16]</div></div>
+      <div class="bd grow" style="font-size:21px">Konuşamayan hasta kırpmayla iletişim kurabilir</div>
+      <div class="cap" style="border-top:1px solid var(--line);padding-top:8px">[2], [16]</div></div>
     <div class="card grow fragment rise" data-fragment-index="2" style="display:flex;flex-direction:column">
       <div style="font-size:37px;font-weight:700;color:var(--pink)">03</div>
       <div class="tt" style="margin-top:14px;font-size:26px;line-height:1.1;min-height:60px">Ekran ve kuru göz</div>
-      <div class="bd grow" style="font-size:21px">Ekran başında kırpma hızı ortalama 5 kat düşüyor</div>
-      <div class="cap" style="border-top:1px solid var(--line);padding-top:8px">[3] Patel vd., 1991</div></div>
+      <div class="bd grow" style="font-size:21px">Ekrana bakarken çok daha az kırpıyoruz</div>
+      <div class="cap" style="border-top:1px solid var(--line);padding-top:8px">[3]</div></div>
     <div class="card grow fragment rise" data-fragment-index="3" style="display:flex;flex-direction:column">
       <div style="font-size:37px;font-weight:700;color:var(--pink)">04</div>
       <div class="tt" style="margin-top:14px;font-size:26px;line-height:1.1;min-height:60px">Canlılık testi</div>
-      <div class="bd grow" style="font-size:21px">Kameraya tutulan fotoğraf göz kırpamaz</div>
-      <div class="cap" style="border-top:1px solid var(--line);padding-top:8px">[4] Pan vd., 2007</div></div>
+      <div class="bd grow" style="font-size:21px">Fotoğraf göz kırpamaz: sahte yüz ayırt edilir</div>
+      <div class="cap" style="border-top:1px solid var(--line);padding-top:8px">[4]</div></div>
   </div>
   <div class="neden fragment rise" data-fragment-index="4" style="margin-top:22px"><div class="t">Neden göz kırpma?</div>
     <p>Kırpma istemsizdir ve kameradan, kişiye bir şey takmadan ölçülür: ucuz ve temassız bir sinyal.</p></div>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~51 sn · İlk kart slaytla gelir. · 4 tık</p><p>Göz kırpma istemsiz bir davranış ve kameradan, kişiye hiçbir şey takmadan ölçülebiliyor. Bu yüzden dört alanda işe yarıyor. Sürücü yorgunluğunda PERCLOS diye bir ölçü var: gözün en az yüzde seksen kapalı kaldığı sürenin oranı; Amerikan karayolu idaresinin raporunda uyanıklıkla ilişkisi gösterilmiş. <b style="color:#D94A7A">▶ TIK 1</b> Hasta takibinde, konuşamayan ağır engelli kişiler kırpmayla bilgisayara komut verebiliyor; ALS hastaları için de kamerayla kırpma tabanlı iletişim üzerine yeni ön çalışmalar var. <b style="color:#D94A7A">▶ TIK 2</b> Ekrana bakarken kırpma hızı ortalama beş kat düşüyor; bu kuru gözle ilişkili. <b style="color:#D94A7A">▶ TIK 3</b> Son olarak yüz tanımada, kameraya tutulan bir fotoğraf kırpamayacağı için kırpma canlılık testi olarak kullanılıyor. <b style="color:#D94A7A">▶ TIK 4</b> Bizim hedefimiz bu alanların hepsinin ortak ilk adımı: kırpmayı güvenilir biçimde saymak; teşhis koymak ya da PERCLOS hesaplamak kapsam dışı.</p><p><i><b>Soru gelirse:</b> ALS için gösterdiğimiz kaynak [16] 2025 tarihli, hakemden geçmemiş bir arXiv ön çalışması (A. Bhatt); büyük bir klinik çalışma değil. Tıbbi teşhis ve PERCLOS hesabı kapsam dışı.</i></p></aside>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~46 sn · İlk kart slaytla gelir. · 4 tık</p><p>Göz kırpma istemsiz bir davranış ve kameradan, kişiye hiçbir şey takmadan ölçülebiliyor. Bu yüzden dört alanda işe yarıyor. Sürücü yorgunluğunda gözün uzun süre kapalı kalması yorgunluğun işareti; ABD karayolu idaresinin raporunda bu ölçünün uyanıklıkla ilişkisi gösterilmiş. <b style="color:#D94A7A">▶ TIK 1</b> Hasta takibinde, konuşamayan ağır engelli kişiler kırpmayla bilgisayara komut verebiliyor; ALS hastaları için de kamerayla kırpma tabanlı iletişim üzerine yeni ön çalışmalar var. <b style="color:#D94A7A">▶ TIK 2</b> Ekrana bakarken çok daha az kırpıyoruz; bu kuru gözle ilişkili. <b style="color:#D94A7A">▶ TIK 3</b> Son olarak yüz tanımada, kameraya tutulan bir fotoğraf kırpamayacağı için kırpma canlılık testi olarak kullanılıyor. <b style="color:#D94A7A">▶ TIK 4</b> Bizim hedefimiz bu alanların hepsinin ortak ilk adımı: kırpmayı güvenilir biçimde saymak; teşhis koymak kapsam dışı.</p><p><i><b>Soru gelirse:</b> yorgunluk ölçüsü PERCLOS, gözün en az yüzde 80 kapalı kaldığı süre oranı [1]; ekran başında kırpma hızı ortalama 5 kat düşüyor [3]. ALS kaynağı [16] hakemden geçmemiş bir arXiv ön çalışması. Kaynakların tamamı EK 10'da.</i></p></aside>
 </section>
 
 <!-- =================================================================== 3 LİTERATÜR -->
@@ -262,18 +266,18 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
   <h2>Önceki çalışmalar ve bizim yaklaşımımız</h2>
   <table class="t">
     <tr><th style="width:30%">Çalışma</th><th style="width:37%">Ne yaptılar?</th><th>Bizden farkı</th></tr>
-    <tr><td class="b">Viola &amp; Jones, 2001 [6]</td><td>Haar kaskadı ile hızlı yüz/göz bulma</td><td>Bizde yalnız karşılaştırma tabanı</td></tr>
-    <tr><td class="b">Soukupová &amp; Čech, 2016 [9]</td><td>EAR'ı tanımladı; eşik ve SVM</td><td>Biz eşiği kişiye kalibre ediyoruz</td></tr>
-    <tr><td class="b">Drutarovsky &amp; Fogelton, 2014 [7]</td><td>Eyeblink8 veri seti</td><td>Aynı veriyle ölçtük</td></tr>
-    <tr><td class="b">Kartynnik vd., 2019 [11]</td><td>MediaPipe: 468 nokta (+10 iris = 478)</td><td>Hazır model; üstüne karar katmanı</td></tr>
+    <tr><td class="b">Viola &amp; Jones [6]</td><td>Haar kaskadı ile hızlı yüz/göz bulma</td><td>Bizde yalnız karşılaştırma tabanı</td></tr>
+    <tr><td class="b">Soukupová &amp; Čech [9]</td><td>EAR'ı tanımladı; eşik ve SVM</td><td>Biz eşiği kişiye kalibre ediyoruz</td></tr>
+    <tr><td class="b">Drutarovsky &amp; Fogelton [7]</td><td>Eyeblink8 veri seti</td><td>Aynı veriyle ölçtük</td></tr>
+    <tr><td class="b">Kartynnik vd. [11]</td><td>MediaPipe: 468 nokta (+10 iris = 478)</td><td>Hazır model; üstüne karar katmanı</td></tr>
   </table>
   <div class="lbl" style="margin-top:26px">Bizim yaklaşımımız</div>
   <div class="row">
-    <div class="pinkbox grow" style="padding:16px 22px"><div style="font-size:25px;font-weight:700">Kişiye özel eşik</div><div class="muted" style="font-size:21px;margin-top:6px">3 s kalibrasyon</div></div>
+    <div class="pinkbox grow" style="padding:16px 22px"><div style="font-size:25px;font-weight:700">Kişiye özel eşik</div><div class="muted" style="font-size:21px;margin-top:6px">Kısa kalibrasyon</div></div>
     <div class="pinkbox grow" style="padding:16px 22px"><div style="font-size:25px;font-weight:700">Durum makinesi</div><div class="muted" style="font-size:21px;margin-top:6px">Gürültüyü atar</div></div>
     <div class="pinkbox grow" style="padding:16px 22px"><div style="font-size:25px;font-weight:700">Dürüst ölçüm</div><div class="muted" style="font-size:21px;margin-top:6px">Yeni kişide test (LOSO)</div></div>
   </div>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~48 sn</p><p>Dört çalışmaya dayandık. Viola ve Jones'un Haar kaskadı klasik yüz ve göz bulucu; biz onu karşılaştırma tabanı olarak kullandık. Soukupová ve Čech 2016'da göz en-boy oranını, yani EAR'ı tanımladı; kırpmayı eşikle ve SVM ile buldular. Eyeblink8 veri setini Drutarovsky ve Fogelton yayınladı; biz de aynı veriyle ölçtük, böylece sonuçlarımız kıyaslanabilir. MediaPipe ise yüz noktalarını aldığımız hazır model. Bizim yaklaşımımız üç şey ekliyor: eşiği herkese aynı vermek yerine kişiye göre kalibre ediyoruz, gürültüyü bir durum makinesiyle atıyoruz ve sistemi hiç görmediği bir kişide test ediyoruz. Bu üçü, sunumun geri kalanının da omurgası; her birini sırayla anlatacağız ve sonunda sayılarla göstereceğiz.</p><p><i><b>Soru gelirse:</b> dlib'in 68 noktası [14] da EAR için kullanılabilirdi; tam kıyas tablosu EK'te.</i></p></aside>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~50 sn</p><p>Dört çalışmaya dayandık. Viola ve Jones'un Haar kaskadı klasik yüz ve göz bulucu; biz onu karşılaştırma tabanı olarak kullandık. Soukupová ve Čech göz en-boy oranını, yani EAR'ı tanımladı; kırpmayı eşikle ve SVM ile buldular. Eyeblink8 veri setini Drutarovsky ve Fogelton yayınladı; biz de aynı veriyle ölçtük, böylece sonuçlarımız kıyaslanabilir. MediaPipe ise yüz noktalarını aldığımız hazır model: 468 yüz noktası ve 10 iris noktası, toplam 478. Bizim yaklaşımımız üç şey ekliyor: eşiği herkese aynı vermek yerine kişiye göre kısa bir kalibrasyonla buluyoruz, gürültüyü bir durum makinesiyle atıyoruz ve sistemi hiç görmediği bir kişide test ediyoruz. Bu üçü sunumun omurgası; her birini sırayla anlatacağız ve sonunda sayılarla göstereceğiz.</p><p><i><b>Soru gelirse:</b> dlib'in 68 noktası [14] da EAR için kullanılabilirdi. Yayın yılları kaynakçada (EK 10); makaleyle sayısal karşılaştırma EK 6'da.</i></p></aside>
 </section>
 
 <!-- =================================================================== 4 İŞLEM HATTI -->
@@ -282,13 +286,13 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
   <h2>Beş adımlı işlem hattı</h2>
   <div class="pipe">
     <div class="pstep first visible">
-      <div class="pbox"><div class="no">1</div><div class="tt">Görüntü edinme</div><div class="bd">Kamera / video karesi</div><div class="out">1 kare</div></div></div>
+      <div class="pbox"><div class="no">1</div><div class="tt">Görüntü edinme</div><div class="bd">Kamera / video karesi</div><div class="out">kare</div></div></div>
     <div class="pstep fragment" data-fragment-index="1">
       <div class="parrow"><svg width="34" height="20" viewBox="0 0 34 20"><path pathLength="1" d="M2 10 H24"/><polygon class="head" points="22,3 33,10 22,17"/></svg></div>
-      <div class="pbox"><div class="badge ogr">ÖĞRENMELİ</div><div class="no">2</div><div class="tt">Yüz + noktalar</div><div class="bd">MediaPipe: 468 + 10 iris = 478 nokta</div><div class="out">478 nokta</div></div></div>
+      <div class="pbox"><div class="badge ogr">ÖĞRENMELİ</div><div class="no">2</div><div class="tt">Yüz + noktalar</div><div class="bd">MediaPipe yüz ağı</div><div class="out">478 nokta</div></div></div>
     <div class="pstep fragment" data-fragment-index="2">
       <div class="parrow"><svg width="34" height="20" viewBox="0 0 34 20"><path pathLength="1" d="M2 10 H24"/><polygon class="head" points="22,3 33,10 22,17"/></svg></div>
-      <div class="pbox k"><div class="badge kl">KLASİK</div><div class="no">3</div><div class="tt">Öznitelik: EAR</div><div class="bd">Öklid uzaklığı oranı</div><div class="out">1 sayı</div></div></div>
+      <div class="pbox k"><div class="badge kl">KLASİK</div><div class="no">3</div><div class="tt">Öznitelik: EAR</div><div class="bd">Öklid uzaklığı oranı</div><div class="out">tek sayı</div></div></div>
     <div class="pstep fragment" data-fragment-index="3">
       <div class="parrow"><svg width="34" height="20" viewBox="0 0 34 20"><path pathLength="1" d="M2 10 H24"/><polygon class="head" points="22,3 33,10 22,17"/></svg></div>
       <div class="pbox k"><div class="badge kl">KLASİK</div><div class="no">4</div><div class="tt">Karar</div><div class="bd">Kişisel eşik + durum makinesi</div><div class="out">açık / kapalı</div></div></div>
@@ -297,11 +301,11 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
       <div class="pbox"><div class="no">5</div><div class="tt">Çıktı</div><div class="bd">Sayaç, kırpma/dk, uyarı</div><div class="out">kırpma sayısı</div></div></div>
   </div>
   <div class="fragment" data-fragment-index="4" style="transition-delay:.7s">
-    <div style="margin-top:52px;font-size:21px;color:var(--mid)">Her adım veriyi sadeleştirir: kare → 478 nokta → 1 sayı → evet / hayır</div>
+    <div style="margin-top:52px;font-size:21px;color:var(--mid)">Her adım veriyi sadeleştirir: kare → noktalar → tek sayı → açık / kapalı</div>
     <div class="neden" style="margin-top:14px"><div class="t">Neden bu yapı?</div>
       <p>Zor işi (yüzü bulmayı) öğrenmeli modele bırakıp kararı açıklanabilir klasik adımlarla veriyoruz.</p></div>
   </div>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~53 sn · 4 tık</p><p>Sistemin tamamı beş adım ve klasik görüntü işleme zincirine birebir oturuyor: edinme, öznitelik, karar. Birinci adım görüntü edinme: kameradan ya da videodan bir kare. <b style="color:#D94A7A">▶ TIK 1</b> İkinci adım yüz ve yüz noktaları: burası işin öğrenmeli kısmı, hazır bir sinir ağı her karede 478 nokta veriyor. <b style="color:#D94A7A">▶ TIK 2</b> Üçüncü adım öznitelik çıkarımı: göz noktaları arasındaki Öklid uzaklıklarından tek bir sayı, EAR, hesaplıyoruz. <b style="color:#D94A7A">▶ TIK 3</b> Dördüncü adım karar: kişiye özel eşik ve durum makinesi gözün kapanıp açıldığına karar veriyor. <b style="color:#D94A7A">▶ TIK 4</b> Son adım çıktı: sayaç, dakikadaki kırpma ve uzun kapanmada uyarı. Her adım veriyi sadeleştiriyor: bir kareden 478 noktaya, oradan tek bir sayıya, oradan da evet-hayır kararına. Bütün bu hat geliştirme bilgisayarımızda kare başına ortalama yaklaşık 16 milisaniye sürüyor, yani gerçek zamanlı çalışıyor.</p></aside>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~49 sn · 4 tık</p><p>Sistemin tamamı beş adım ve klasik görüntü işleme zincirine birebir oturuyor: edinme, öznitelik, karar. Birinci adım görüntü edinme: kameradan ya da videodan bir kare. <b style="color:#D94A7A">▶ TIK 1</b> İkinci adım yüz ve yüz noktaları: burası işin öğrenmeli kısmı, hazır bir sinir ağı her karede 478 nokta veriyor. <b style="color:#D94A7A">▶ TIK 2</b> Üçüncü adım öznitelik çıkarımı: göz noktaları arasındaki Öklid uzaklıklarından tek bir sayı, EAR, hesaplıyoruz. <b style="color:#D94A7A">▶ TIK 3</b> Dördüncü adım karar: kişiye özel eşik ve durum makinesi gözün kapanıp açıldığına karar veriyor. <b style="color:#D94A7A">▶ TIK 4</b> Son adım çıktı: sayaç, dakikadaki kırpma ve uzun kapanmada uyarı. Her adım veriyi sadeleştiriyor: bir kareden 478 noktaya, oradan tek bir sayıya, oradan da açık-kapalı kararına. Bütün bu hat geliştirme bilgisayarımızda gerçek zamanlı çalışıyor.</p><p><i><b>Soru gelirse:</b> kare başına ortalama yaklaşık 16 milisaniye.</i></p></aside>
 </section>
 
 <!-- =================================================================== 5 EAR -->
@@ -320,9 +324,11 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
           <line id="eye-h" class="h" x1="40" y1="135" x2="420" y2="135"/>
           <line id="eye-v1" class="v"/><line id="eye-v2" class="v"/>
           <g id="eye-pts"></g>
-          <text class="earl" x="590" y="100" text-anchor="middle" id="eye-state">Açık göz</text>
-          <text class="earv" x="590" y="150" text-anchor="middle" id="eye-val">EAR = 0,33</text>
-          <text class="earl" x="590" y="188" text-anchor="middle">(tıkla: tekrar oynat)</text>
+          <text class="earv" x="590" y="96" text-anchor="middle">EAR</text>
+          <rect x="520" y="116" width="140" height="28" rx="4" fill="#fff" stroke="#DDD" stroke-width="1.5"/>
+          <rect id="eye-bar" x="520" y="116" width="132" height="28" rx="4" fill="#D94A7A"/>
+          <text class="earl" x="590" y="178" text-anchor="middle" id="eye-state" style="font-weight:700;fill:#333">Açık göz: EAR büyük</text>
+          <text class="earl" x="590" y="210" text-anchor="middle">(tıkla: tekrar oynat)</text>
         </svg>
         <div class="cap" style="margin-top:-6px">Yeşil: dikey uzaklıklar · pembe: yatay uzaklık · ‖·‖ = Öklid uzaklığı</div>
       </div>
@@ -331,15 +337,14 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
       <img src="img/eye_indices.png" alt="Seçilen 6 nokta" style="width:100%;border:1px solid var(--line);display:block">
       <div class="cap">Seçilen 6 nokta, Eyeblink8 karesi</div>
       <div class="row" style="gap:10px;margin-top:12px">
-        <div class="stat grow" style="padding:10px 14px"><div class="n" style="font-size:40px">478</div><div class="c">468 + 10 iris</div></div>
+        <div class="stat grow" style="padding:10px 14px"><div class="n" style="font-size:40px">478</div><div class="c">yüz noktası</div></div>
         <div class="stat grow" style="padding:10px 14px"><div class="n" style="font-size:40px">6</div><div class="c">nokta / göz</div></div>
-        <div class="stat grow" style="padding:10px 14px"><div class="n" style="font-size:40px">1,78</div><div class="c">px hata</div></div>
       </div>
     </div>
   </div>
   <div class="neden fragment rise" data-fragment-index="3" style="position:absolute;left:64px;right:64px;top:566px"><div class="t">Neden EAR?</div>
     <p>EAR bir oran: kameraya uzaklık değişince tüm uzaklıklar aynı oranda değişir, EAR değişmez.</p></div>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~57 sn · Formül slaytla gelir. · 3 tık</p><p>MediaPipe Face Landmarker bir evrişimli sinir ağı; her karede 468 yüz ve 10 iris noktası, toplam 478 nokta veriyor. Biz her göz için 6 nokta seçiyoruz: iki köşe, üst kapaktan iki, alt kapaktan iki. Bu altı noktadan EAR'ı hesaplıyoruz: iki dikey uzaklığın toplamı bölü yatay uzaklığın iki katı; uzaklıklar Öklid uzaklığı. <b style="color:#D94A7A">▶ TIK 1</b> Göz açıkken EAR yaklaşık 0,33; göz kapandıkça dikey uzaklıklar kısalıyor ve EAR 0,05'e iniyor. <b style="color:#D94A7A">▶ TIK 2</b> Gerçek bir Eyeblink8 karesinde seçtiğimiz noktalar böyle görünüyor; bunları elle işaretlediğimiz göz köşeleriyle karşılaştırdık, ortalama fark 1,78 piksel, göz yaklaşık 26 piksel geniş. <b style="color:#D94A7A">▶ TIK 3</b> Kişi kameraya yaklaşınca bütün uzaklıklar aynı oranda büyüyor, oran değişmiyor; yani EAR ölçekten bağımsız ve eğitim gerektirmiyor. Kısacası öğrenmeli model noktaları veriyor, kırpma kararı için gereken tek sayıyı biz hesaplıyoruz.</p><p><i><b>Soru gelirse:</b> neden dlib değil? dlib Windows'ta derleme istiyor ve göz başına yine 6 nokta veriyor; MediaPipe tek paket ve ifade skorlarını da veriyor. Elle hesap EK'te.</i></p></aside>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~54 sn · Formül slaytla gelir. · 3 tık</p><p>MediaPipe Face Landmarker bir evrişimli sinir ağı; her karede 468 yüz ve 10 iris noktası, toplam 478 nokta veriyor. Biz her göz için 6 nokta seçiyoruz: iki köşe, üst kapaktan iki, alt kapaktan iki. Bu altı noktadan EAR'ı hesaplıyoruz: iki dikey uzaklığın toplamı bölü yatay uzaklığın iki katı; uzaklıklar Öklid uzaklığı. <b style="color:#D94A7A">▶ TIK 1</b> Göz açıkken EAR büyük, yaklaşık üçte bir; göz kapandıkça dikey uzaklıklar kısalıyor ve EAR sıfıra yaklaşıyor. <b style="color:#D94A7A">▶ TIK 2</b> Gerçek bir Eyeblink8 karesinde seçtiğimiz noktalar böyle görünüyor; elle işaretlediğimiz göz köşeleriyle karşılaştırdık, noktalar birkaç piksel içinde doğru. <b style="color:#D94A7A">▶ TIK 3</b> Kişi kameraya yaklaşınca bütün uzaklıklar aynı oranda büyüyor, oran değişmiyor; yani EAR ölçekten bağımsız ve eğitim gerektirmiyor. Kısacası öğrenmeli model noktaları veriyor, kırpma kararı için gereken tek sayıyı biz hesaplıyoruz.</p><p><i><b>Soru gelirse:</b> ortalama fark 1,78 piksel, göz yaklaşık 26 piksel geniş; açık göz EAR'ı yaklaşık 0,33, kapalı 0,05; elle hesap ve ölçek türetimi EK 1'de. Neden dlib değil? dlib Windows'ta derleme istiyor ve göz başına yine 6 nokta veriyor; MediaPipe tek paket ve ifade skorlarını da veriyor.</i></p></aside>
 </section>
 
 <!-- =================================================================== 6 KALİBRASYON + DURUM MAKİNESİ -->
@@ -353,23 +358,23 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
         <text x="64" y="38" font-size="19" font-weight="700" fill="#D94A7A">kalibrasyon (3 s)</text>
         <g stroke="#E6E6E6"><line x1="56" y1="178.3" x2="520" y2="178.3"/><line x1="56" y1="124.7" x2="520" y2="124.7"/><line x1="56" y1="71" x2="520" y2="71"/><line x1="56" y1="17.4" x2="520" y2="17.4"/></g>
         <line x1="56" y1="232" x2="520" y2="232" stroke="#BBB"/>
-        <g font-size="17" fill="#858585" text-anchor="end"><text x="48" y="238">0</text><text x="48" y="184">0,1</text><text x="48" y="130">0,2</text><text x="48" y="77">0,3</text><text x="48" y="23">0,4</text></g>
-        <g font-size="17" fill="#858585" text-anchor="middle"><text x="56" y="254">0</text><text x="172" y="254">2</text><text x="288" y="254">4</text><text x="404" y="254">6</text><text x="520" y="254">8</text></g>
-        <text x="288" y="272" font-size="17" fill="#5F5F5F" text-anchor="middle">zaman (s)</text>
-        <text x="16" y="124" font-size="17" fill="#5F5F5F" text-anchor="middle" transform="rotate(-90 16 124)">EAR</text>
+        <g font-size="19" fill="#858585" text-anchor="end"><text x="48" y="238">0</text><text x="48" y="184">0,1</text><text x="48" y="130">0,2</text><text x="48" y="77">0,3</text><text x="48" y="23">0,4</text></g>
+        <g font-size="19" fill="#858585" text-anchor="middle"><text x="56" y="254">0</text><text x="172" y="254">2</text><text x="288" y="254">4</text><text x="404" y="254">6</text><text x="520" y="254">8</text></g>
+        <text x="288" y="272" font-size="19" fill="#5F5F5F" text-anchor="middle">zaman (s)</text>
+        <text x="16" y="124" font-size="19" fill="#5F5F5F" text-anchor="middle" transform="rotate(-90 16 124)">EAR</text>
         <line x1="56" y1="114.8" x2="520" y2="114.8" stroke="#2A9D8F" stroke-width="2.5"/>
         <line x1="56" y1="150" x2="520" y2="150" stroke="#D94A7A" stroke-width="2.5" stroke-dasharray="9 6"/>
         <!-- eb8_09, ilk 8 s, kare başına EAR (results/cache/eb8_09.csv; boşluklar: yüz bulunamayan kareler) -->
         <path class="draw" pathLength="1" d="M56.0 83.5 L57.9 94.9 L59.9 101.7 L61.8 104.2 L63.7 107.9 L65.7 104.6 L67.6 98.4 L69.5 108.0 L71.5 124.7 L73.4 133.7 L75.3 121.1 L77.3 192.9 L79.2 199.7 L81.1 210.0 L83.1 215.9 L85.0 210.5 L86.9 211.1 L88.9 202.3 L90.8 202.0 L92.7 182.8 L94.7 163.2 L96.6 150.9" fill="none" stroke="#333" stroke-width="2.2" stroke-linejoin="round"/>
         <path class="draw" pathLength="1" d="M131.4 120.4 L133.3 115.9 L135.3 77.4 L137.2 99.1 L139.1 182.6 L141.1 162.3 L143.0 138.2 L144.9 135.6 L146.9 128.2 L148.8 128.6 L150.7 130.0 L152.7 133.6 L154.6 125.9 L156.5 125.8 L158.5 129.9 L160.4 133.4 L162.3 134.3 L164.3 122.4 L166.2 127.0 L168.1 150.8 L170.1 108.4 L172.0 125.3 L173.9 94.9 L175.9 94.6 L177.8 90.8 L179.7 99.8 L181.7 135.4 L183.6 137.3 L185.5 140.5 L187.5 180.2 L189.4 163.5 L191.3 179.3 L193.3 197.3 L195.2 169.4 L197.1 145.8 L199.1 116.7 L201.0 107.0 L202.9 101.8 L204.9 99.5 L206.8 99.0 L208.7 98.8 L210.7 99.0 L212.6 98.8 L214.5 98.6 L216.5 97.8 L218.4 97.2 L220.3 96.1 L222.3 95.2 L224.2 94.9 L226.1 95.1 L228.1 95.8 L230.0 96.3 L231.9 97.0 L233.9 97.4 L235.8 98.8 L237.7 98.7 L239.7 98.3 L241.6 98.0 L243.5 91.5 L245.5 83.9 L247.4 79.8 L249.3 77.7 L251.3 76.4 L253.2 76.5 L255.1 75.9 L257.1 75.6 L259.0 75.3 L260.9 75.1 L262.9 75.4 L264.8 75.6 L266.7 75.8 L268.7 76.3 L270.6 75.9 L272.5 75.2 L274.5 75.2 L276.4 75.8 L278.3 89.1 L280.3 149.4 L282.2 192.4 L284.1 203.6 L286.1 192.6 L288.0 177.9 L289.9 167.4 L291.9 154.1 L293.8 139.6 L295.7 131.0 L297.7 125.5 L299.6 121.7 L301.5 120.0 L303.5 118.8 L305.4 117.8 L307.3 116.8 L309.3 115.8 L311.2 114.1 L313.1 110.6 L315.1 108.3 L317.0 107.2 L318.9 107.4 L320.9 107.8 L322.8 108.2 L324.7 108.4 L326.7 108.5 L328.6 108.6 L330.5 108.8 L332.5 108.9 L334.4 108.4 L336.3 108.5 L338.3 108.3 L340.2 108.3 L342.1 108.1 L344.1 107.2 L346.0 106.5 L347.9 106.2 L349.9 106.1 L351.8 106.1 L353.7 106.0 L355.7 105.7 L357.6 105.3 L359.5 104.7 L361.5 104.2 L363.4 104.0 L365.3 103.9 L367.3 103.8 L369.2 103.5 L371.1 103.5 L373.1 103.6 L375.0 103.7 L376.9 103.8 L378.9 103.8 L380.8 103.8 L382.7 103.8 L384.7 103.7 L386.6 103.5 L388.5 102.9 L390.5 100.6 L392.4 99.3 L394.3 98.7 L396.3 98.1 L398.2 97.6 L400.1 97.4 L402.1 97.0 L404.0 96.6 L405.9 96.3 L407.9 96.0 L409.8 95.8 L411.7 95.6 L413.7 95.5 L415.6 95.5 L417.5 95.4 L419.5 95.0 L421.4 94.8 L423.3 94.7 L425.3 94.6 L427.2 94.6 L429.1 94.5 L431.1 94.4 L433.0 94.0 L434.9 93.6 L436.9 93.3 L438.8 93.0 L440.7 92.8 L442.7 92.7 L444.6 92.6 L446.5 92.6 L448.5 92.6 L450.4 92.6 L452.3 92.7 L454.3 92.6 L456.2 92.6 L458.1 92.5 L460.1 92.5 L462.0 92.4 L463.9 91.9 L465.9 91.6 L467.8 91.4 L469.7 91.1 L471.7 91.0 L473.6 90.7 L475.5 90.6 L477.5 90.6 L479.4 90.5 L481.3 90.5 L483.3 90.3 L485.2 90.0 L487.1 89.8 L489.1 89.7 L491.0 89.5 L492.9 89.5 L494.9 89.4 L496.8 89.4 L498.7 89.2 L500.7 89.0 L502.6 88.9 L504.5 88.9 L506.5 88.9 L508.4 88.9 L510.3 88.9 L512.3 88.9 L514.2 88.9 L516.1 88.9 L518.1 88.9 L520.0 88.8" fill="none" stroke="#333" stroke-width="2.2" stroke-linejoin="round"/>
-        <text x="528" y="104" font-size="19" fill="#2A9D8F">açık göz 0,218</text>
-        <text x="528" y="172" font-size="19" font-weight="700" fill="#D94A7A">eşik 0,153</text>
+        <text x="528" y="104" font-size="19" fill="#2A9D8F">açık göz</text>
+        <text x="528" y="172" font-size="19" font-weight="700" fill="#D94A7A">eşik</text>
       </svg>
       <div class="lbl" style="margin-top:10px">Kalibrasyon = uyarlanır eşik</div>
       <ul class="sq" style="margin-top:6px">
         <li>Yüz görülünce 3 s açık göz EAR'ı</li>
         <li>En düşük %20 atılır (kırpılmış ortalama)</li>
-        <li>Eşik = 0,70 × açık göz (örnek: 0,153)</li>
+        <li>Eşik = 0,70 × açık göz</li>
       </ul>
     </div>
     <div class="grow">
@@ -398,8 +403,8 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     </div>
   </div>
   <div class="neden fragment rise" data-fragment-index="3" style="position:absolute;left:64px;right:64px;top:580px;padding:10px 22px 12px"><div class="t">Neden kalibrasyon?</div>
-    <p>Açık göz EAR'ı kişiden kişiye 0,22–0,31 arası değişiyor; tek bir sabit eşik herkese uymuyor.</p></div>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~52 sn · Kalibrasyon grafiği slaytla çizilir. · 3 tık</p><p>Gözü kapalı saymak için bir eşik gerekiyor, ama açık göz EAR'ı kişiden kişiye değişiyor; bizim veride 0,22 ile 0,31 arası. Bu yüzden eşiği kişiye göre buluyoruz; bu, uyarlanır eşiklemenin zamandaki karşılığı. Yüz göründükten sonra üç saniye EAR topluyoruz, en düşük yüzde yirmiyi atıyoruz, kalanın ortalamasının yüzde yetmişi eşik oluyor. Soldaki gerçek videoda eşik 0,153. <b style="color:#D94A7A">▶ TIK 1</b> Eşiğin altına inmek tek başına kırpma değil; bir karelik gürültü de olabilir. Durum makinesi EAR en az N ardışık kare eşiğin altında kalırsa gözü kapalı sayıyor, göz açılınca bir kırpma sayıyor. <b style="color:#D94A7A">▶ TIK 2</b> Bu, morfolojik açmanın tek boyutlu hâli: N'den kısa parçalar siliniyor. <b style="color:#D94A7A">▶ TIK 3</b> N=2 seçtik; etiketlerde ortanca kırpma 8 kare, en kısası 4 kare.</p><p><i><b>Soru gelirse:</b> Otsu neden değil? Üç saniyede karelerin çoğu açık göz, histogram iki tepeli değil. 0,70 oranının gerekçesi ve kalibrasyon süresi EK'te.</i></p></aside>
+    <p>Herkesin açık göz değeri farklı; tek bir sabit eşik herkese uymuyor.</p></div>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~53 sn · Kalibrasyon grafiği slaytla çizilir. · 3 tık</p><p>Gözü kapalı saymak için bir eşik gerekiyor, ama açık göz EAR'ı kişiden kişiye değişiyor. Bu yüzden eşiği kişiye göre buluyoruz; bu, uyarlanır eşiklemenin zamandaki karşılığı. Yüz göründükten sonra üç saniye EAR topluyoruz, en düşük yüzde yirmiyi atıyoruz, kalanın ortalamasının yüzde yetmişi eşik oluyor. Soldaki grafik gerçek bir videonun ilk saniyeleri: yeşil çizgi açık göz değeri, kesikli çizgi eşik. <b style="color:#D94A7A">▶ TIK 1</b> Eşiğin altına inmek tek başına kırpma değil; bir karelik gürültü de olabilir. Durum makinesi EAR en az N ardışık kare eşiğin altında kalırsa gözü kapalı sayıyor, göz açılınca bir kırpma sayıyor. <b style="color:#D94A7A">▶ TIK 2</b> Bu, morfolojik açmanın tek boyutlu hâli: N'den kısa parçalar siliniyor. <b style="color:#D94A7A">▶ TIK 3</b> Biz N'i iki kare seçtik; gerçek kırpmalar bundan çok daha uzun sürüyor.</p><p><i><b>Soru gelirse:</b> açık göz EAR'ı bizim veride 0,22 ile 0,31 arası; grafikteki örnekte açık göz 0,218, eşik 0,153 (EK 2). Etiketlerde ortanca kırpma 8 kare, en kısası 4 kare. Otsu neden değil? Üç saniyede karelerin çoğu açık göz, histogram iki tepeli değil. 0,70 oranının gerekçesi EK 3'te.</i></p></aside>
 </section>
 
 <!-- =================================================================== 7 KLASİK + ÖĞRENMELİ -->
@@ -408,9 +413,9 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
   <h2>Klasik ve öğrenmeli birlikte; Haar neden zayıf?</h2>
   <div class="row" style="gap:30px">
     <div class="col" style="width:420px">
-      <div class="card"><div class="top">Öğrenmeli</div><div class="tt">MediaPipe</div><div class="bd">Yüz ve 478 nokta: farklı yüz, ışık, poz</div></div>
+      <div class="card"><div class="top">Öğrenmeli</div><div class="tt">MediaPipe</div><div class="bd">Yüz noktaları: farklı yüz, ışık, poz</div></div>
       <div class="card"><div class="top">Klasik</div><div class="tt">EAR + eşik + durum makinesi</div><div class="bd">Eğitim istemez, her karar açıklanabilir</div></div>
-      <div class="neden fragment rise" data-fragment-index="3"><div class="t">Neden uçtan uca DL değil?</div><p>4 kişi ve 408 kırpma, uçtan uca bir ağı eğitmeye yetmez.</p></div>
+      <div class="neden fragment rise" data-fragment-index="3"><div class="t">Neden uçtan uca DL değil?</div><p>Veri küçük: uçtan uca bir ağı eğitmeye yetmez.</p></div>
     </div>
     <div class="grow">
       <div class="fragment" data-fragment-index="1">
@@ -419,21 +424,21 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
           <div class="grid" style="bottom:0"><span>0</span></div>
           <div class="grid" style="bottom:131px"><span>0,5</span></div>
           <div class="grid" style="bottom:262px"><span>1</span></div>
-          <div class="bgrp"><div class="bar e" style="height:231px"><span>0,88</span></div><div class="bar h" style="height:74px"><span>0,28</span></div><div class="bxl">Kişi 1</div></div>
-          <div class="bgrp"><div class="bar e" style="height:232px"><span>0,88</span></div><div class="bar h" style="height:87px"><span>0,33</span></div><div class="bxl">Kişi 2</div></div>
-          <div class="bgrp"><div class="bar e" style="height:248px"><span>0,95</span></div><div class="bar h" style="height:62px"><span>0,24</span></div><div class="bxl">Kişi 3</div></div>
-          <div class="bgrp"><div class="bar e" style="height:242px"><span>0,92</span></div><div class="bar h" style="height:139px"><span>0,53</span></div><div class="bxl">Kişi 4</div></div>
+          <div class="bgrp"><div class="bar e" style="height:231px"></div><div class="bar h" style="height:74px"></div><div class="bxl">Kişi 1</div></div>
+          <div class="bgrp"><div class="bar e" style="height:232px"></div><div class="bar h" style="height:87px"></div><div class="bxl">Kişi 2</div></div>
+          <div class="bgrp"><div class="bar e" style="height:248px"></div><div class="bar h" style="height:62px"></div><div class="bxl">Kişi 3</div></div>
+          <div class="bgrp"><div class="bar e" style="height:242px"></div><div class="bar h" style="height:139px"></div><div class="bxl">Kişi 4</div></div>
         </div>
-        <div class="cap" style="margin-top:42px">Kişi başına F1, tüm veri: EAR varsayılan (0,70, N=2), Haar en iyi ayarı (N=3)</div>
+        <div class="cap" style="margin-top:42px">Kişi başına F1: EAR (bizim) ve klasik Haar</div>
       </div>
       <div class="row fragment rise" data-fragment-index="2" style="margin-top:12px">
-        <div class="stat grow" style="padding:8px 18px"><div class="n" style="font-size:40px">0,905</div><div class="c">EAR, varsayılan (F1)</div></div>
-        <div class="stat grow" style="padding:8px 18px"><div class="n" style="font-size:40px">0,324</div><div class="c">Haar, en iyi ayarı (F1)</div></div>
+        <div class="stat grow hot" style="padding:8px 18px"><div class="n" style="font-size:48px">0,90</div><div class="c">EAR (bizim) · F1</div></div>
+        <div class="stat grow" style="padding:8px 18px"><div class="n" style="font-size:48px">0,32</div><div class="c">Klasik Haar · F1</div></div>
       </div>
       <div class="fragment" data-fragment-index="3" style="font-size:18px;color:var(--mid);margin-top:10px">Haar kapalı gözü bulamıyor; “göz yok = kapalı” kuralı bakışta ve ışıkta da tetikleniyor.</div>
     </div>
   </div>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~54 sn · 3 tık</p><p>Yöntemimiz klasik ve öğrenmeli parçaları birleştiriyor. Öğrenmeli kısım MediaPipe: farklı yüz, ışık ve pozda noktaları bulmak gibi zor işi o yapıyor. Klasik kısım EAR, eşik ve durum makinesi: eğitim verisi istemiyor ve her kararı açıklayabiliyoruz. <b style="color:#D94A7A">▶ TIK 1</b> Bunun ne kattığını görmek için tamamen klasik bir tabanla karşılaştırdık: OpenCV'nin Haar göz kaskadı. Haar açık gözle eğitildiği için kapalı gözü bulamıyor; biz de 'göz bulunamadı' durumunu kapalı saydık ve aynı durum makinesine verdik. <b style="color:#D94A7A">▶ TIK 2</b> Sonuç: Haar en iyi ayarında F1 0,324, bizim yöntem 0,905; grafikte görüldüğü gibi fark dört kişinin her birinde açık. <b style="color:#D94A7A">▶ TIK 3</b> Göz kutusu sadece kırpmada değil, bakış ya da ışık değişince de kayboluyor; N=1'de 2428 yanlış alarm verdi. Şimdi bunun nasıl koda döküldüğünü Çağan anlatacak.</p><p><i><b>Soru gelirse:</b> Uçtan uca ağ için 4 kişi ve 408 kırpma az; ağ kişileri ezberler, test için de veri kalmaz.</i></p></aside>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~54 sn · 3 tık</p><p>Yöntemimiz klasik ve öğrenmeli parçaları birleştiriyor. Öğrenmeli kısım MediaPipe: farklı yüz, ışık ve pozda noktaları bulmak gibi zor işi o yapıyor. Klasik kısım EAR, eşik ve durum makinesi: eğitim verisi istemiyor ve her kararı açıklayabiliyoruz. <b style="color:#D94A7A">▶ TIK 1</b> Bunun ne kattığını görmek için tamamen klasik bir tabanla karşılaştırdık: OpenCV'nin Haar göz kaskadı. Haar açık gözle eğitildiği için kapalı gözü bulamıyor; biz de 'göz bulunamadı' durumunu kapalı saydık ve aynı durum makinesine verdik. <b style="color:#D94A7A">▶ TIK 2</b> Sonuç: Haar en iyi ayarında bile F1 0,32, bizim yöntem 0,90; grafikte görüldüğü gibi fark dört kişinin her birinde açık. <b style="color:#D94A7A">▶ TIK 3</b> Göz kutusu sadece kırpmada değil, bakış ya da ışık değişince de kayboluyor; bu yüzden çok yanlış alarm veriyor. Şimdi bunun nasıl koda döküldüğünü Çağan anlatacak.</p><p><i><b>Soru gelirse:</b> kişi başına değerler ve ayarlar EK 4'te (EAR 0,70 / N=2: F1 0,905; Haar en iyi N=3: 0,324; Haar N=1'de 2428 yanlış alarm). Uçtan uca ağ için 4 kişi ve 408 kırpma az; ağ kişileri ezberler, test için de veri kalmaz.</i></p></aside>
 </section>
 
 <!-- =================================================================== 8 KÜTÜPHANELER -->
@@ -444,7 +449,7 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     <table class="t" style="width:600px;font-size:20px">
       <tr><th style="width:42%">Kütüphane</th><th>Ne için?</th></tr>
       <tr><td class="b">OpenCV</td><td>Video okuma, çizim, Haar</td></tr>
-      <tr><td class="b">MediaPipe</td><td>478 yüz noktası, ifade skorları</td></tr>
+      <tr><td class="b">MediaPipe</td><td>Yüz noktaları, ifade skorları</td></tr>
       <tr><td class="b">NumPy</td><td>EAR, Öklid uzaklığı</td></tr>
       <tr><td class="b">Streamlit</td><td>Web arayüzü (saf Python)</td></tr>
       <tr><td class="b">streamlit-webrtc</td><td>Tarayıcı kamerası → Python</td></tr>
@@ -457,7 +462,7 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
   </div>
   <div class="neden" style="position:absolute;left:64px;right:64px;top:580px;padding:10px 22px 12px"><div class="t">Neden Streamlit?</div>
     <p>Streamlit ile arayüzü algılama koduyla aynı dilde yazdık; zamanı görüntü işlemeye ayırdık.</p></div>
-  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~50 sn</p><p>Teşekkürler Hazan. Uygulamada kullandığımız kütüphaneler solda. OpenCV video okuma, çizim ve Haar tabanı için; MediaPipe yüz noktaları için; NumPy uzaklık hesapları için. Arayüz Streamlit ile yazıldı, tarayıcı kamerasını Python'a streamlit-webrtc getiriyor. Testler pytest ile; 140 test var. Sağda proje yapısı: her modül tek bir iş yapıyor. EAR, kalibrasyon ve durum makinesi ayrı dosyalarda; canlı kamera ve video analizi aynı işlem hattını kullanıyor. Yani ölçtüğümüz kodla arayüzde çalışan kod birebir aynı. Sonuç tablolarını ve grafikleri pandas ve matplotlib ile ürettik; kod stilini ruff ile denetledik. Neden Streamlit seçtik: arayüz için ayrı HTML ve JavaScript yazmak yerine algılama koduyla aynı dilde kaldık, böylece zamanımızı görüntü işleme kısmına ayırabildik.</p><p><i><b>Soru gelirse:</b> test kapsamı yüzde 95, ayrıntı EK'te.</i></p></aside>
+  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~50 sn</p><p>Teşekkürler Hazan. Uygulamada kullandığımız kütüphaneler solda. OpenCV video okuma, çizim ve Haar tabanı için; MediaPipe yüz noktaları için; NumPy uzaklık hesapları için. Arayüz Streamlit ile yazıldı, tarayıcı kamerasını Python'a streamlit-webrtc getiriyor. Testler pytest ile; 140 test var. Sağda proje yapısı: her modül tek bir iş yapıyor. EAR, kalibrasyon ve durum makinesi ayrı dosyalarda; canlı kamera ve video analizi aynı işlem hattını kullanıyor. Yani ölçtüğümüz kodla arayüzde çalışan kod birebir aynı. Sonuç tablolarını ve grafikleri pandas ve matplotlib ile ürettik; kod stilini ruff ile denetledik. Neden Streamlit seçtik: arayüz için ayrı HTML ve JavaScript yazmak yerine algılama koduyla aynı dilde kaldık, böylece zamanımızı görüntü işleme kısmına ayırabildik.</p><p><i><b>Soru gelirse:</b> test kapsamı yüzde 95, ayrıntı EK 8'de.</i></p></aside>
 </section>
 
 <!-- =================================================================== 9 KOD -->
@@ -481,7 +486,7 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
       <div class="card fragment rise" data-fragment-index="2" style="padding:12px 18px"><div class="tt" style="font-size:21px">KAPALI'dan açılma → +1</div><div class="bd">Her kırpma bir kez sayılır</div></div>
     </div>
   </div>
-  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~53 sn · 2 tık</p><p>Kodun en kritik iki parçası. Üstte EAR fonksiyonu: altı noktayı açıyoruz, iki dikey ve bir yatay uzaklığı NumPy'ın norm fonksiyonuyla alıp formüldeki oranı döndürüyoruz. Yatay uzaklık sıfıra çok yakınsa sıfıra bölmek yerine NaN dönüyoruz; sıfır dönseydik o kare kapalı göz sayılırdı. <b style="color:#D94A7A">▶ TIK 1</b> Altta durum makinesinin her karede çalışan kısmı: EAR eşiğin altındaysa kapalı kare sayacını artırıyoruz, N'e ulaşınca durum kapalı oluyor. <b style="color:#D94A7A">▶ TIK 2</b> Göz tekrar açıldığında kapalı durumdaysak bir kırpma sayıyoruz; sadece kapanıyor durumundaysak bu bir gürültü düşüşüydü, sayılmıyor. Kodda gösteremediğimiz bir ayrıntı daha var: yüz bulunamazsa durumu değiştirmiyoruz, çünkü yüzün görünmemesi gözün kapalı olduğunu göstermez. Yüz yarım saniyeden uzun kaybolursa da yarım kalan kırpmayı iptal ediyoruz; yoksa kişi kadrajdan çıkıp dönünce sahte bir kırpma oluşurdu.</p></aside>
+  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~54 sn · 2 tık</p><p>Kodun en kritik iki parçası. Üstte EAR fonksiyonu: altı noktayı açıyoruz, iki dikey ve bir yatay uzaklığı NumPy'ın norm fonksiyonuyla alıp formüldeki oranı döndürüyoruz. Yatay uzaklık sıfıra çok yakınsa sıfıra bölmek yerine NaN dönüyoruz; sıfır dönseydik o kare kapalı göz sayılırdı. <b style="color:#D94A7A">▶ TIK 1</b> Altta durum makinesinin her karede çalışan kısmı: EAR eşiğin altındaysa kapalı kare sayacını artırıyoruz, N'e ulaşınca durum kapalı oluyor. <b style="color:#D94A7A">▶ TIK 2</b> Göz tekrar açıldığında kapalı durumdaysak bir kırpma sayıyoruz; sadece kapanıyor durumundaysak bu bir gürültü düşüşüydü, sayılmıyor. Kodda gösteremediğimiz bir ayrıntı daha var: yüz bulunamazsa durumu değiştirmiyoruz, çünkü yüzün görünmemesi gözün kapalı olduğunu göstermez. Yüz kısa bir süreden uzun kaybolursa da yarım kalan kırpmayı iptal ediyoruz; yoksa kişi kadrajdan çıkıp dönünce sahte bir kırpma oluşurdu.</p><p><i><b>Soru gelirse:</b> yüz kaybı sınırı yarım saniye.</i></p></aside>
 </section>
 
 <!-- =================================================================== 10 ARAYÜZ -->
@@ -492,17 +497,17 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     <div style="width:680px">
       <img src="img/arayuz_canli.jpg" alt="Canlı kamera sekmesi" style="width:680px;border:1px solid var(--line);display:block">
       <div style="font-size:21px;font-weight:700;margin-top:10px">1 · Canlı kamera: göz noktaları, sayaç, kırpma/dk</div>
-      <div style="font-size:18px;color:var(--mid);margin-top:4px">Ayar değişince sayaç korunur; ilk 3 s kalibrasyon geri sayımı</div>
+      <div style="font-size:18px;color:var(--mid);margin-top:4px">Ayar değişince sayaç korunur; ilk 3 s kalibrasyon</div>
     </div>
     <div class="grow">
       <img src="img/arayuz_video.png" alt="Video analizi sekmesi" style="width:100%;border:1px solid var(--line);display:block">
-      <div style="font-size:21px;font-weight:700;margin-top:10px">2 · Video analizi: etiket varsa P/R/F1</div>
-      <div style="font-size:18px;color:var(--mid);margin-top:4px">eb8_09: 44 kırpma, eşik 0,153, F1 0,976</div>
+      <div style="font-size:21px;font-weight:700;margin-top:10px">2 · Video analizi</div>
+      <div style="font-size:18px;color:var(--mid);margin-top:4px">Etiket varsa başarı hesaplanır</div>
       <div class="lbl" style="margin-top:28px">Ekranda başka ne var?</div>
       <ul class="sq" style="font-size:21px"><li>EAR – zaman grafiği</li><li>“Yüz yok”, “Ortam çok karanlık” uyarısı</li><li>İşaretli videoyu indirme</li></ul>
     </div>
   </div>
-  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~48 sn</p><p>Arayüzde iki sekme var. Solda canlı kamera: görüntünün üstünde göz noktaları, yanda kırpma sayısı, dakikadaki kırpma ve son kırpmanın süresi. İlk üç saniye kalibrasyon; ekranda geri sayım çıkıyor. Yüz yoksa ya da ortam çok karanlıksa ekranda yazıyor. Sağda video analizi: bir video yüklüyorsunuz, etiket dosyası varsa sistem doğru, yanlış ve kaçırılan kırpmaları ve F1'i hesaplıyor; işlenmiş videoyu da indirebiliyorsunuz. Örneğin eb8_09 videosunda 44 kırpma buluyor, eşik 0,153 çıkıyor ve F1 0,976. Kenar çubuğundan eşik oranını, N'yi ve uzun kapanma süresini değiştirebiliyorsunuz; ayar değişince sayaç sıfırlanmıyor. Göz 0,4 saniyeden uzun kapalı kalırsa ekran kırmızı çerçeveyle uyarıyor. Şimdi bunları canlı göstereceğim.</p></aside>
+  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~40 sn</p><p>Arayüzde iki sekme var. Solda canlı kamera: görüntünün üstünde göz noktaları, yanda kırpma sayısı, dakikadaki kırpma ve son kırpmanın süresi. İlk üç saniye kalibrasyon; ekranda geri sayım çıkıyor. Yüz yoksa ya da ortam çok karanlıksa ekranda yazıyor. Sağda video analizi: bir video yüklüyorsunuz, etiket dosyası varsa sistem doğru, yanlış ve kaçırılan kırpmaları sayıp başarıyı hesaplıyor; işlenmiş videoyu da indirebiliyorsunuz. Kenar çubuğundan eşik oranını, N'yi ve uzun kapanma süresini değiştirebiliyorsunuz; ayar değişince sayaç sıfırlanmıyor. Göz uzun süre kapalı kalırsa ekran kırmızı çerçeveyle uyarıyor. Şimdi bunları canlı göstereceğim.</p><p><i><b>Soru gelirse:</b> ekrandaki örnek eb8_09 videosu: 44 kırpma, eşik 0,153, F1 0,976 (EK 4). Uzun kapanma sınırı 0,4 saniye.</i></p></aside>
 </section>
 
 <!-- =================================================================== 11 DEMO -->
@@ -515,14 +520,14 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
       <div style="font-size:52px;font-weight:700;margin-top:22px;line-height:1.1">Kamera açılıyor…</div>
       <a class="demo-btn" href="http://localhost:8501" target="_blank" rel="noopener" style="margin-top:38px">Uygulamayı aç ↗</a>
       <div style="font-size:17px;margin-top:10px;opacity:.9">http://localhost:8501 · önce: <span style="font-family:JBMono,monospace">streamlit run app.py</span></div>
-      <div style="position:absolute;left:38px;right:38px;bottom:28px;font-size:20px;line-height:1.3">Kamera çalışmazsa: Video Analizi sekmesi, eb8_09 videosu (44 kırpma, F1 0,976)</div>
+      <div style="position:absolute;left:38px;right:38px;bottom:28px;font-size:20px;line-height:1.3">Kamera çalışmazsa: Video Analizi sekmesi, eb8_09 videosu</div>
     </div>
     <div class="grow">
       <div class="lbl">Göstereceklerimiz</div>
-      <div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">1</span><span style="font-size:25px">3 s kalibrasyon, eşik bulunur</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">2</span><span style="font-size:25px">Normal kırpma sayılır</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">3</span><span style="font-size:25px">Gülümseme: yanlış alarm</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">4</span><span style="font-size:25px">İfade filtresi bunu düzeltir</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">5</span><span style="font-size:25px">1 s göz kapalı: “UYANIK KALIN!”</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">6</span><span style="font-size:25px">N değişir, sayaç korunur</span></div>
+      <div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">1</span><span style="font-size:25px">Kalibrasyon: eşik bulunur</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">2</span><span style="font-size:25px">Normal kırpma sayılır</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">3</span><span style="font-size:25px">Gülümseme: yanlış alarm</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">4</span><span style="font-size:25px">İfade filtresi bunu düzeltir</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">5</span><span style="font-size:25px">Göz uzun kapalı: “UYANIK KALIN!”</span></div><div style="display:flex;gap:18px;align-items:baseline;padding:12px 0;"><span style="font-size:29px;font-weight:700;color:var(--pink);width:22px">6</span><span style="font-size:25px">N değişir, sayaç korunur</span></div>
     </div>
   </div>
-  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~3,5 dk (canlı demo)</p><p>[Demo için 3-4 dakika] Adımlar:<br>1) Canlı Kamera sekmesi, Başlat. Üç saniye kameraya normal bak: 'Kameraya bakın, 3 sn' yazısı; bitince eşik yan panelde görünür. 'Kalibrasyon yüz görülünce başlıyor' de.<br>2) Birkaç kez normal kırp: her kırpmada çerçeve parlar, sayaç artar.<br>3) Geniş gülümse, gözler kısılsın: büyük ihtimalle yanlış bir kırpma sayılır. 'Yanlış alarmların yüzde 47'si buydu' de.<br>4) Kenar çubuğunda ifade filtresini aç, yine gülümse: 'Gülümseme' etiketiyle bastırılır.<br>5) Gözünü bir saniye kapalı tut: 'UYANIK KALIN!' uyarısı (0,4 s'den uzun kapanma).<br>6) Kenar çubuğunda N'yi 2'den 3'e değiştir: sayaç sıfırlanmaz.<br>7) Kamera çalışmazsa yedek: Video Analizi sekmesi, eb8_09 videosu ve etiketi: 44 kırpma, eşik 0,153, F1 0,976.<br>Demodan sonra: 'Ne kadar iyi çalıştığını Hazan sayılarla anlatacak.'</p></aside>
+  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~3,5 dk (canlı demo)</p><p>[Demo için 3-4 dakika] Adımlar:<br>1) Canlı Kamera sekmesi, Başlat. Üç saniye kameraya normal bak: 'Kameraya bakın' yazısı; bitince eşik yan panelde görünür. 'Kalibrasyon yüz görülünce başlıyor' de.<br>2) Birkaç kez normal kırp: her kırpmada çerçeve parlar, sayaç artar.<br>3) Geniş gülümse, gözler kısılsın: büyük ihtimalle yanlış bir kırpma sayılır. 'Yanlış alarmların en büyük nedeni buydu' de.<br>4) Kenar çubuğunda ifade filtresini aç, yine gülümse: 'Gülümseme' etiketiyle bastırılır.<br>5) Gözünü bir saniye kapalı tut: 'UYANIK KALIN!' uyarısı.<br>6) Kenar çubuğunda N'yi değiştir: sayaç sıfırlanmaz.<br>7) Kamera çalışmazsa yedek: Video Analizi sekmesi, eb8_09 videosu ve etiketi.<br>Demodan sonra: 'Ne kadar iyi çalıştığını Hazan sayılarla anlatacak.'</p><p><i><b>Soru gelirse:</b> yedek videonun sonucu 44 kırpma, F1 0,976 (EK 4).</i></p></aside>
 </section>
 
 <!-- =================================================================== 12 DEĞERLENDİRME -->
@@ -535,7 +540,6 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
         <div class="stat grow"><div class="n" style="font-size:44px">8</div><div class="c">video</div></div>
         <div class="stat grow"><div class="n" style="font-size:44px">4</div><div class="c">kişi</div></div>
         <div class="stat grow"><div class="n" style="font-size:44px">408</div><div class="c">etiketli kırpma</div></div>
-        <div class="stat grow"><div class="n" style="font-size:44px">~40 dk</div><div class="c">30 fps, 71 356 kare</div></div>
       </div>
       <div class="fragment" data-fragment-index="1">
         <svg class="match" viewBox="0 0 776 232" width="776" height="232" role="img" aria-label="Eşleştirme örneği">
@@ -543,77 +547,57 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
           <text x="80" y="132" text-anchor="end" font-size="20" fill="#333">tespit</text>
           <g fill="#F4A261" opacity=".75"><rect x="155" y="40" width="42" height="34"/><rect x="365" y="40" width="35" height="34"/><rect x="610" y="40" width="42" height="34"/></g>
           <g fill="none" stroke="#858585" stroke-dasharray="3 4" stroke-width="1.6"><rect x="134" y="38" width="84" height="38"/><rect x="344" y="38" width="77" height="38"/><rect x="589" y="38" width="84" height="38"/></g>
-          <text x="631" y="24" text-anchor="middle" font-size="17" fill="#5F5F5F">noktalı çerçeve: ±0,2 s</text>
+          <text x="631" y="24" text-anchor="middle" font-size="17" fill="#5F5F5F">noktalı çerçeve: tolerans</text>
           <g class="tag m1"><rect x="169" y="110" width="21" height="34" fill="#D94A7A"/><text x="179" y="190" text-anchor="middle" font-size="22" font-weight="700" fill="#2A9D8F">TP</text></g>
-          <g class="tag m2"><rect x="409" y="110" width="11" height="34" fill="#D94A7A"/><text x="414" y="190" text-anchor="middle" font-size="20" font-weight="700" fill="#2A9D8F">TP (±0,2 s içinde)</text></g>
+          <g class="tag m2"><rect x="409" y="110" width="11" height="34" fill="#D94A7A"/><text x="414" y="190" text-anchor="middle" font-size="20" font-weight="700" fill="#2A9D8F">TP (tolerans içinde)</text></g>
           <g class="tag m3"><rect x="519" y="110" width="25" height="34" fill="#D94A7A"/><text x="531" y="190" text-anchor="middle" font-size="22" font-weight="700" fill="#D94A7A">FP</text><text x="531" y="214" text-anchor="middle" font-size="16" fill="#5F5F5F">etiket yok</text></g>
           <g class="tag m4"><rect x="606" y="36" width="50" height="42" fill="none" stroke="#C0392B" stroke-width="2.5"/><text x="631" y="190" text-anchor="middle" font-size="22" font-weight="700" fill="#C0392B">FN</text><text x="631" y="214" text-anchor="middle" font-size="16" fill="#5F5F5F">tespit yok</text></g>
           <line x1="96" y1="160" x2="760" y2="160" stroke="#DDD"/>
         </svg>
-        <div class="cap" style="margin-top:-4px">Tespit ile etiket ±0,2 s toleransla birebir eşleşir (temsilî)</div>
+        <div class="cap" style="margin-top:-4px">Tespit ile etiket kısa bir tolerans içinde birebir eşleşir (temsilî)</div>
       </div>
     </div>
     <div class="col grow fragment rise" data-fragment-index="3">
       <div class="card"><div class="top">Ölçütler</div>
         <div style="font-size:23px;line-height:1.6"><b style="color:var(--pink)">P</b> = TP / (TP + FP)<br><b style="color:var(--pink)">R</b> = TP / (TP + FN)<br><b style="color:var(--pink)">F1</b> = 2PR / (P + R)</div></div>
-      <div class="card"><div class="top">LOSO (4 kat)</div><div class="bd">Ayar 3 kişide seçilir, 4. kişide test edilir. Test kişisi hiç görülmez.</div></div>
+      <div class="card"><div class="top">LOSO</div><div class="bd">Ayar diğer kişilerde seçilir; test kişisi hiç görülmez.</div></div>
     </div>
   </div>
   <div class="neden fragment rise" data-fragment-index="2" style="position:absolute;left:64px;right:64px;top:574px"><div class="t">Neden accuracy değil?</div>
-    <p>Karelerin yalnız %5,2'si kırpma: “hiç kırpma yok” diyen sistem bile %94,8 doğru olurdu.</p></div>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~52 sn · 3 tık</p><p>Teşekkürler Çağan. Sistemi Eyeblink8 veri setiyle ölçtük: 4 kişi, 8 video, 408 etiketli kırpma, yaklaşık 40 dakika. Herkese açık, her kare etiketli ve Soukupová da aynı veriyi kullanmış. <b style="color:#D94A7A">▶ TIK 1</b> Bir tespit, bir etiketle artı eksi 0,2 saniye içinde çakışıyorsa doğru sayılıyor. <b style="color:#D94A7A">▶ TIK 2</b> Neden accuracy kullanmıyoruz? Kırpmaların olmadığı 'olay' sayılamıyor, yani doğru negatif tanımsız. Kare bazında bakarsak karelerin yalnız yüzde 5,2'si kırpma; hiç kırpma yok diyen bir sistem bile yüzde 94,8 doğru olurdu. <b style="color:#D94A7A">▶ TIK 3</b> Bu yüzden kesinlik, duyarlılık ve F1 kullanıyoruz. Bir de ayarları seçtiğimiz veriyle test etmiyoruz: LOSO'da bir kişinin iki videosunu tümden dışarıda bırakıp ayarı kalan üç kişide seçiyoruz. Böylece sonuç, sistemi hiç görmemiş yeni bir kullanıcıyı temsil ediyor.</p><p><i><b>Soru gelirse:</b> LOVO, yani video dışarıda bırakma, aynı kişinin öbür videosu seçimde kaldığı için sızıntılı; ayrıntı EK'te.</i></p></aside>
+    <p>Karelerin %95'i zaten açık göz; “hep açık” diyen sistem bile %95 doğru görünürdü.</p></div>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~46 sn · 3 tık</p><p>Teşekkürler Çağan. Sistemi Eyeblink8 veri setiyle ölçtük: 4 kişi, 8 video, 408 etiketli kırpma. Herkese açık, her kare etiketli ve Soukupová da aynı veriyi kullanmış. <b style="color:#D94A7A">▶ TIK 1</b> Bir tespit, bir etiketle kısa bir tolerans içinde çakışıyorsa doğru sayılıyor; etiketsiz tespit yanlış alarm, tespitsiz etiket kaçırma. <b style="color:#D94A7A">▶ TIK 2</b> Neden accuracy kullanmıyoruz? Karelerin yüzde 95'i zaten açık göz; hiç kırpma yok diyen bir sistem bile yüzde 95 doğru görünürdü. <b style="color:#D94A7A">▶ TIK 3</b> Bu yüzden kesinlik, duyarlılık ve F1 kullanıyoruz. Bir de ayarları seçtiğimiz veriyle test etmiyoruz: LOSO'da bir kişinin videolarını tümden dışarıda bırakıp ayarı kalan kişilerde seçiyoruz. Böylece sonuç, sistemi hiç görmemiş yeni bir kullanıcıyı temsil ediyor.</p><p><i><b>Soru gelirse:</b> tolerans ±0,2 saniye (6 kare); veri yaklaşık 40 dakika, 71 356 kare; kırpma kareleri %5,2, yani 'hep açık' %94,8 doğru (EK 4). LOVO, yani video dışarıda bırakma, sızıntılı; EK 5.</i></p></aside>
 </section>
 
 <!-- =================================================================== 13 SONUÇLAR -->
 <section class="content" id="sonuclar">
   <div class="kicker">04 Değerlendirme · Sonuçlar</div>
-  <h2>408 kırpmanın 385'i bulundu; yeni kişide F1 0,892</h2>
-  <div class="row" style="gap:20px">
-    <div class="stat grow"><div class="n" data-count="0,905">0,905</div><div class="c">F1 · varsayılan (0,70, N=2), tüm veri</div></div>
-    <div class="stat grow hot"><div class="n" data-count="0,892">0,892</div><div class="c">F1 · LOSO, yeni kişi (dürüst sonuç)</div></div>
-    <div class="stat grow"><div class="n" data-count="0,324">0,324</div><div class="c">F1 · Haar, en iyi ayarında</div></div>
+  <h2>Kırpmaların çoğu bulunuyor; yeni kişide de</h2>
+  <div class="row" style="gap:20px;height:220px">
+    <div class="stat grow" style="padding:22px 26px"><div class="n" style="font-size:84px" data-count="94" data-pre="%" data-dec="0">%94</div><div class="c" style="font-size:21px;margin-top:12px">kırpma bulundu (tüm veri)</div></div>
+    <div class="stat grow hot" style="padding:22px 26px"><div class="n" style="font-size:84px" data-count="0,89" data-dec="2">0,89</div><div class="c" style="font-size:21px;margin-top:12px">F1 · hiç görülmemiş kişide (LOSO)</div></div>
+    <div class="stat grow" style="padding:22px 26px"><div class="n" style="font-size:84px" data-count="0,32" data-dec="2">0,32</div><div class="c" style="font-size:21px;margin-top:12px">F1 · klasik Haar</div></div>
   </div>
-  <table class="t fragment rise" data-fragment-index="1" style="margin-top:20px;font-size:20px">
-    <tr><th>Yöntem</th><th class="num">TP</th><th class="num">FP</th><th class="num">FN</th><th class="num">P</th><th class="num">R</th><th class="num">F1</th></tr>
-    <tr><td>EAR kalibre, varsayılan · tüm veri</td><td class="num">385</td><td class="num">58</td><td class="num">23</td><td class="num">0,869</td><td class="num">0,944</td><td class="num">0,905</td></tr>
-    <tr class="hl"><td>EAR kalibre · LOSO (yeni kişi)</td><td class="num">369</td><td class="num">50</td><td class="num">39</td><td class="num">0,881</td><td class="num">0,904</td><td class="num">0,892</td></tr>
-    <tr><td>Haar, en iyi ayar (N=3) · tüm veri</td><td class="num">220</td><td class="num">730</td><td class="num">188</td><td class="num">0,232</td><td class="num">0,539</td><td class="num">0,324</td></tr>
-  </table>
-  <div class="row fragment rise" data-fragment-index="2" style="margin-top:18px;gap:20px">
-    <div class="card" style="width:640px"><div class="top">Literatürle (IoU &gt; 0,2 protokolü)</div>
-      <div class="bd" style="color:var(--dark)">Soukupová (Intraface): eşik 0,779 · SVM 0,952 — bizim eşik (MediaPipe) 0,906; koşullar farklı, ayrıntı EK 4</div></div>
-    <div class="neden grow"><div class="t">Neden oran 0,70?</div><p>En kötü kişiyi koruyor: 0,881 (0,55'te 0,795).</p></div>
-  </div>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~59 sn · Sayılar slayt açılınca kendiliğinden sayar. · 2 tık</p><p><b style="color:#D94A7A">▶ TIK 1</b> Varsayılan ayarımız, oran 0,70 ve N=2, tüm veride 408 kırpmanın 385'ini buluyor; 58 yanlış alarm ve 23 kaçırma var. F1 0,905. Asıl dürüst sayı ortadaki: kişi dışarıda bırakıldığında F1 0,892. Klasik Haar en iyi ayarında bile 0,324'te kalıyor. <b style="color:#D94A7A">▶ TIK 2</b> Oranı 0,70 seçtik çünkü en kötü kişiyi koruyor: bu oranda en kötü kişinin F1'i 0,881, 0,55'te 0,795'e düşüyor. Makaleyle de aynı ölçüm protokolünde kıyasladık. Soukupová'nın Intraface noktalarıyla eşik yöntemi 0,779, bizim MediaPipe ile eşikli yöntemimiz 0,906; onların SVM yöntemi ise 0,952 ile bizden iyi. Yüz noktası modeli ve eşik seçimi farklı, yani koşullar birebir aynı değil. Yani eşik yöntemini geçiyoruz, SVM'i geçmiyoruz; makaleyi geçtik demiyoruz. Hataların nereden geldiğini Çağan anlatacak.</p><p><i><b>Soru gelirse:</b> tüm veride en iyi ayar 0,55 ve N=1, F1 0,920; ama test verisinde seçildiği için iyimser. Isı haritası ve tam karşılaştırma EK'te.</i></p></aside>
+  <div class="neden enter d2" style="margin-top:28px"><div class="t">Neden asıl sayı LOSO?</div>
+    <p>Ayar test kişisinde seçilmedi: sonuç, sistemi hiç görmemiş yeni bir kullanıcıyı temsil ediyor.</p></div>
+  <div class="fragment rise" data-fragment-index="1" style="margin-top:34px;font-size:24px;color:var(--mid)">Literatürle karşılaştırma ve tüm tablolar EK'te.</div>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~36 sn · Sayılar ve NEDEN kutusu slayt açılınca gelir. · 1 tık</p><p>Üç sayı akılda kalsın. Varsayılan ayarımız tüm veride kırpmaların yüzde 94'ünü buluyor. Asıl dürüst sayı ortadaki: sistemi hiç görmediği bir kişide test ettiğimizde F1 0,89. Klasik Haar ise en iyi ayarında bile 0,32'de kalıyor. Eşik oranını, en kötü kişide de iyi çalışsın diye seçtik. <b style="color:#D94A7A">▶ TIK 1</b> Makaleyle de karşılaştırdık: Soukupová'nın eşik yöntemini geçiyoruz, SVM yöntemini geçmiyoruz; koşullar da birebir aynı değil, bu yüzden makaleyi geçtik demiyoruz. Bütün tablolar EK'te. Hataların nereden geldiğini Çağan anlatacak.</p><p><i><b>Soru gelirse:</b> tüm veride 408 kırpmanın 385'i bulundu, 58 yanlış alarm, 23 kaçırma, F1 0,905; LOSO 369 / 50 / 39, F1 0,892 (EK 4). Neden 0,70: en kötü kişi 0,881, oran 0,55'te 0,795 (EK 3). Literatür: Soukupová eşik 0,779, SVM 0,952, bizim eşik 0,906 (EK 6). Tüm veride en iyi ayar 0,55 ve N=1, F1 0,920, ama test verisinde seçildiği için iyimser.</i></p></aside>
 </section>
 
 <!-- =================================================================== 14 HATA ANALİZİ -->
 <section class="content">
   <div class="kicker">04 Değerlendirme · Hata analizi</div>
-  <h2>Yanlış alarmların %88'i iki ifadeden geliyor</h2>
+  <h2>Yanlış alarmların %88'i gülümseme ve aşağı bakma</h2>
   <div class="row" style="gap:24px">
-    <div class="row" style="gap:14px;width:700px">
-      <div class="grow"><img src="img/fp_gulumseme.jpg" alt="Gülümseme örnekleri" style="width:100%;border:1px solid var(--line);display:block"><div style="font-size:21px;font-weight:700;text-align:center;margin-top:8px">Gülümseme: 27 / 58</div></div>
-      <div class="grow"><img src="img/fp_asagi_bakma.jpg" alt="Aşağı bakma örnekleri" style="width:100%;border:1px solid var(--line);display:block"><div style="font-size:21px;font-weight:700;text-align:center;margin-top:8px">Aşağı bakma: 24 / 58</div></div>
+    <div class="row" style="gap:14px;width:820px">
+      <div class="grow"><img src="img/fp_gulumseme.jpg" alt="Gülümseme örnekleri" style="width:100%;border:1px solid var(--line);display:block"><div style="font-size:22px;font-weight:700;text-align:center;margin-top:8px">Gülümseme</div></div>
+      <div class="grow"><img src="img/fp_asagi_bakma.jpg" alt="Aşağı bakma örnekleri" style="width:100%;border:1px solid var(--line);display:block"><div style="font-size:22px;font-weight:700;text-align:center;margin-top:8px">Aşağı bakma</div></div>
     </div>
-    <div class="grow fragment rise" data-fragment-index="1">
-      <div class="lbl" style="margin-top:-2px">İfade filtresi · LOSO deneyi</div>
-      <table class="t" style="font-size:19px">
-        <tr><th></th><th class="num">Filtre kapalı</th><th class="num">Filtre açık</th></tr>
-        <tr><td>F1</td><td class="num">0,905</td><td class="num">0,929</td></tr>
-        <tr><td>Yanlış alarm (FP)</td><td class="num">58</td><td class="num">20</td></tr>
-        <tr><td>Kaçırma (FN)</td><td class="num">23</td><td class="num">37</td></tr>
-        <tr><td>K2 kişisinin F1'i</td><td class="num">0,884</td><td class="num pk">0,817</td></tr>
-      </table>
-      <div style="font-size:17px;color:var(--mid);margin-top:8px;line-height:1.3">Dedektör sabit (0,70, N=2); filtre eşikleri 3 kişide seçildi, 4.'de test. Bir kişide kötüleşiyor → varsayılan kapalı.</div>
-    </div>
+    <div class="card grow fragment rise" data-fragment-index="2" style="padding:18px 22px"><div class="top">İfade filtresi</div>
+      <div class="bd" style="font-size:22px;color:var(--dark);line-height:1.35">Yanlış alarmları belirgin azaltıyor, ama bir kişide kırpma kaçırdığı için varsayılan kapalı.</div></div>
   </div>
-  <div class="fragment rise" data-fragment-index="2" style="position:absolute;left:64px;right:64px;top:520px">
-    <div class="neden"><div class="t">Neden ifade filtresi?</div>
-      <p>Yanlış alarmların %88'i gülümseme ve aşağı bakmadan geliyor ve MediaPipe bu ifadeleri zaten ölçüyor.</p></div>
-    <div style="font-size:19px;color:var(--mid);margin-top:12px">Kaçırmalar (23): 16'sında EAR eşiğe inmedi (çoğu yarım kırpma), 4 eşleştirme, 3 N'den kısa.</div>
-  </div>
-  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~59 sn · 2 tık</p><p>58 yanlış alarmın nedenine tek tek baktık. 27'si gülümseme: yanaklar alt kapağı itiyor, göz kısılıyor. 24'ü aşağı bakma: üst kapak iniyor. İkisi birlikte yüzde 88. <b style="color:#D94A7A">▶ TIK 1</b> MediaPipe bu iki ifadeyi zaten skor olarak veriyor, biz de bir ifade filtresi yazdık. Tablodaki iki sütun aynı deneyden: dedektör varsayılan ayarda sabit, filtrenin eşikleri üç kişide seçilip dördüncü kişide test edildi. Filtre kapalıyken seçilecek bir şey yok, F1 0,905; açınca 0,929. Yanlış alarm 58'den 20'ye indi. Ama kaçırma 23'ten 37'ye çıktı ve K2 dediğimiz kişide F1 0,884'ten 0,817'ye düştü. <b style="color:#D94A7A">▶ TIK 2</b> Bu yüzden filtre isteğe bağlı, varsayılan olarak kapalı; demoda açıp kapattığımız ayar buydu. Kaçırmalara da baktık: 23 kaçırmanın 16'sında EAR eşiğe hiç inmedi, bunların çoğu gözün tam kapanmadığı yarım kırpmalar.</p><p><i><b>Soru gelirse:</b> neden burada 0,892 değil? 0,892 dedektörün eşik oranını ve N'sini de LOSO ile seçtiğimiz ayrı deney; burada dedektör sabit, yalnız filtre eşikleri seçiliyor. Filtre eşikleri tüm veride seçilseydi F1 0,946 olurdu, ama bu test verisinde seçildiği için iyimser.</i></p></aside>
+  <div class="neden fragment rise" data-fragment-index="1" style="position:absolute;left:64px;right:64px;top:560px"><div class="t">Neden ifade filtresi?</div>
+    <p>MediaPipe bu ifadeleri zaten ölçüyor; filtre için ek bir model gerekmiyor.</p></div>
+  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~41 sn · 2 tık</p><p>Yanlış alarmların nedenine tek tek baktık. Yüzde 88'i iki ifadeden geliyor: gülümsemede yanaklar alt kapağı itiyor, göz kısılıyor; aşağı bakınca üst kapak iniyor. Örnek karelere bakarsanız göz gerçekten kapanmış gibi görünüyor. <b style="color:#D94A7A">▶ TIK 1</b> MediaPipe bu iki ifadeyi zaten skor olarak veriyor, biz de bir ifade filtresi yazdık ve eşiklerini dürüst olsun diye yeni kişide test ettik. <b style="color:#D94A7A">▶ TIK 2</b> Filtre yanlış alarmları belirgin azaltıyor. Ama bir kişide gerçek kırpmaları da kaçırmaya başladı; bu yüzden filtre isteğe bağlı, varsayılan olarak kapalı. Demoda açıp kapattığımız ayar buydu. Kaçırmaların çoğu ise gözün tam kapanmadığı yarım kırpmalar.</p><p><i><b>Soru gelirse:</b> 58 yanlış alarmın 27'si gülümseme, 24'ü aşağı bakma. Filtrenin LOSO deneyinde (dedektör sabit) F1 0,905'ten 0,929'a, yanlış alarm 58'den 20'ye; kaçırma 23'ten 37'ye, K2'de F1 0,884'ten 0,817'ye (EK 7). 23 kaçırmanın 16'sında EAR eşiğe inmedi. Burada 0,892 neden yok? O, dedektör ayarlarını da LOSO ile seçtiğimiz ayrı deney.</i></p></aside>
 </section>
 
 <!-- =================================================================== 15 KISITLAR -->
@@ -623,7 +607,7 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
   <div class="row" style="gap:36px">
     <table class="t" style="width:660px">
       <tr><th style="width:46%">Kısıt</th><th>Gelecek çalışma</th></tr>
-      <tr><td class="b">4 kişi, 1 gözlüklü video</td><td>Daha geniş, gözlüklü veri</td></tr>
+      <tr><td class="b">Küçük veri, az gözlüklü örnek</td><td>Daha geniş, gözlüklü veri</td></tr>
       <tr><td class="b">Karanlık ortam</td><td>Histogram eşitleme (CLAHE)</td></tr>
       <tr><td class="b">Kadrajda iki yüz</td><td>Yüz takibi / kişi seçimi</td></tr>
       <tr><td class="b">Windows + gerçek kamera</td><td>Gerçek cihazda test</td></tr>
@@ -631,92 +615,30 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     </table>
     <div class="pinkbox grow akil" style="padding:18px 24px;height:486px;box-sizing:border-box">
       <div class="lbl">Akılda kalsın</div>
-      <div class="it fragment rise" data-fragment-index="1"><div class="no">1</div><div><div class="tt">6 nokta + 1 oran</div><div class="bd">EAR ölçekten bağımsız</div></div></div>
-      <div class="it fragment rise" data-fragment-index="2"><div class="no">2</div><div><div class="tt">Kişiye özel eşik</div><div class="bd">3 s kalibrasyon</div></div></div>
+      <div class="it fragment rise" data-fragment-index="1"><div class="no">1</div><div><div class="tt">Noktalardan tek oran</div><div class="bd">EAR ölçekten bağımsız</div></div></div>
+      <div class="it fragment rise" data-fragment-index="2"><div class="no">2</div><div><div class="tt">Kişiye özel eşik</div><div class="bd">Kısa kalibrasyon</div></div></div>
       <div class="it fragment rise" data-fragment-index="3"><div class="no">3</div><div><div class="tt">Durum makinesi</div><div class="bd">Gürültüyü atar, bir kez sayar</div></div></div>
-      <div class="it fragment rise" data-fragment-index="4"><div class="no">4</div><div><div class="tt">Dürüst ölçüm</div><div class="bd">Yeni kişide F1 0,892</div></div></div>
+      <div class="it fragment rise" data-fragment-index="4"><div class="no">4</div><div><div class="tt">Dürüst ölçüm</div><div class="bd">Yeni kişide F1 0,89</div></div></div>
     </div>
   </div>
-  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~49 sn · 4 tık</p><p>Kısıtlarımızı açıkça söyleyelim. Veri küçük: 4 kişi, yalnız bir video gözlüklü. Karanlıkta yüz bulunamayabiliyor; histogram eşitleme, örneğin CLAHE, denenebilir. Kadrajda iki kişi varsa yalnız biri izleniyor. Gerçek Windows bilgisayarda ve fiziksel kamerayla test edemedik. En büyük iyileştirme, Soukupová gibi öğrenmeli bir sınıflandırıcı; ama o da LOSO ile ölçülmeli. Akılda kalmasını istediğimiz dört şey sağda: <b style="color:#D94A7A">▶ TIK 1</b> altı nokta ve tek bir oran; <b style="color:#D94A7A">▶ TIK 2</b> kişiye özel eşik; <b style="color:#D94A7A">▶ TIK 3</b> gürültüyü atan durum makinesi; <b style="color:#D94A7A">▶ TIK 4</b> ve sonucu hiç görülmemiş kişide ölçmek. Bir not daha: veri setinde kişi bilgisi yoktu; videoları kişilere kıyafet, oda ve kayıt saatine bakarak biz eşledik. Son sözü Hazan'a bırakıyorum. Ayrıntılı tablolar ve kaynaklar sunumun sonundaki EK bölümünde; sorularda oraya döneceğiz.</p></aside>
+  <aside class="notes"><p><b>Anlatan: Çağan</b> · ~45 sn · 4 tık</p><p>Kısıtlarımızı açıkça söyleyelim. Veri küçük: az kişi, gözlüklü örnek çok az. Karanlıkta yüz bulunamayabiliyor; histogram eşitleme, örneğin CLAHE, denenebilir. Kadrajda iki kişi varsa yalnız biri izleniyor. Gerçek Windows bilgisayarda ve fiziksel kamerayla test edemedik. En büyük iyileştirme, Soukupová gibi öğrenmeli bir sınıflandırıcı; ama o da yeni kişide ölçülmeli. Akılda kalmasını istediğimiz dört şey sağda: <b style="color:#D94A7A">▶ TIK 1</b> noktalardan tek bir oran; <b style="color:#D94A7A">▶ TIK 2</b> kişiye özel eşik; <b style="color:#D94A7A">▶ TIK 3</b> gürültüyü atan durum makinesi; <b style="color:#D94A7A">▶ TIK 4</b> ve sonucu hiç görülmemiş kişide ölçmek, orada F1 0,89. Bir not daha: veri setinde kişi bilgisi yoktu; videoları kişilere kıyafet, oda ve kayıt saatine bakarak biz eşledik. Son sözü Hazan'a bırakıyorum.</p><p><i><b>Soru gelirse:</b> 4 kişi, 8 videodan yalnız biri gözlüklü. Ayrıntılı tablolar ayrı EK dosyasında.</i></p></aside>
 </section>
 
 <!-- =================================================================== 16 SORULAR -->
 <section id="sorular">
   <div style="position:absolute;left:0;top:0;width:27px;height:720px;background:var(--pink)"></div>
   <div class="kicker" style="position:absolute;left:91px;top:96px">Kapanış</div>
-  <div style="position:absolute;left:91px;top:140px;width:830px;font-size:40px;font-weight:700;line-height:1.2">Göz kırpmayı 6 nokta ve bir oranla, kişiye göre ayarlayarak sayıyoruz; başarısını hiç görmediğimiz bir kişide ölçtük.</div>
+  <div style="position:absolute;left:91px;top:140px;width:830px;font-size:40px;font-weight:700;line-height:1.2">Göz kırpmayı göz noktalarından tek bir oranla, kişiye göre ayarlayarak sayıyoruz; başarısını hiç görmediğimiz bir kişide ölçtük.</div>
   <div style="position:absolute;left:91px;top:408px;width:236px;height:2.5px;background:var(--pink)"></div>
   <div style="position:absolute;left:91px;top:428px;font-size:64px;font-weight:700;color:var(--pink)">Teşekkürler · Sorular?</div>
   <div style="position:absolute;left:91px;top:552px;font-size:24px;color:var(--mid)">Hazan Yezdan Yıldırım · Çağan Oban</div>
   <img src="img/qr_github.png" alt="GitHub QR" style="position:absolute;left:960px;top:211px;width:250px;height:250px;image-rendering:pixelated">
   <div style="position:absolute;left:895px;top:472px;width:380px;text-align:center;font-size:16px;color:var(--mid)">github.com/hazanyezdan/goz_kirpma_tespiti</div>
-  <a href="#/ek" style="position:absolute;right:40px;bottom:22px;font-size:16px;font-weight:700;letter-spacing:.08em">EK SLAYTLAR →</a>
-  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~18 sn</p><p>Son cümlemiz: göz kırpmayı altı nokta ve bir oranla, kişiye göre ayarlayarak sayıyoruz ve ne kadar iyi saydığımızı hiç görmediğimiz bir kişide ölçtük. Kodun ve bütün sonuçların yer aldığı GitHub deposuna QR kodla ulaşabilirsiniz. Dinlediğiniz için teşekkürler; sorularınızı alabiliriz.</p></aside>
+  <a href="ek.html" style="position:absolute;right:40px;bottom:22px;font-size:16px;font-weight:700;letter-spacing:.08em">EK slaytlar →</a>
+  <aside class="notes"><p><b>Anlatan: Hazan</b> · ~18 sn</p><p>Son cümlemiz: göz kırpmayı göz noktalarından tek bir oranla, kişiye göre ayarlayarak sayıyoruz ve ne kadar iyi saydığımızı hiç görmediğimiz bir kişide ölçtük. Kodun ve bütün sonuçların yer aldığı GitHub deposuna QR kodla ulaşabilirsiniz. Dinlediğiniz için teşekkürler; sorularınızı alabiliriz.</p><p><i><b>Soru gelirse:</b> ayrıntılar ayrı EK dosyasında (ek_slaytlar); ilk sayfası hangi sorunun hangi EK'te olduğunu gösteriyor.</i></p></aside>
 </section>
 
-<!-- =================================================================== EK -->
-<section class="content" id="ek">
-  <div class="kicker">EK 1 · EAR</div><a class="ek-back" href="#/sorular">↩ Sorular</a>
-  <h2>EAR elle hesap ve türetim</h2>
-  <div class="row" style="gap:30px"><div style="width:600px"><div class="lbl">Elle örnek (piksel)</div>
-<table class="t" style="font-size:22px"><tr><th>Durum</th><th class="num">Dikeyler</th><th class="num">Yatay</th><th class="num">EAR</th></tr><tr><td>Açık</td><td class="num">10 + 10</td><td class="num">30</td><td class="num">20 / 60 = 0,33</td></tr><tr><td>Kapalı</td><td class="num">1,5 + 1,5</td><td class="num">30</td><td class="num">3 / 60 = 0,05</td></tr><tr class="hl"><td>2× yakın</td><td class="num">20 + 20</td><td class="num">60</td><td class="num">40 / 120 = 0,33</td></tr></table></div>
-<div class="pinkbox grow" style="padding:20px 26px;font-size:23px;line-height:1.8;height:fit-content">Ölçek s ile:<br>EAR(s·p) = (s‖p2−p6‖ + s‖p3−p5‖) / (2s‖p1−p4‖)<br>= EAR(p)</div></div>
-<div style="margin-top:30px"><ul class="sq" style="font-size:22px"><li><b>Ölçek:</b> her uzaklık s ile çarpılır; pay ve payda s ile sadeleşir.</li><li><b>Dönme/öteleme:</b> Öklid uzaklığı katı dönüşümde değişmez; EAR da değişmez.</li><li><b>Paydadaki 2:</b> iki dikey ölçümün ortalaması tek yatay ölçümle oranlanır.</li><li><b>Sınır:</b> kafa yana dönünce (perspektif) yatay uzaklık kısalır, EAR değişir.</li></ul></div>
-  <aside class="notes"><p><b>EK (soru gelirse)</b> · ~3 sn</p><p>Elle örnek ve ölçek/dönme değişmezliği.</p></aside>
-</section>
-<section class="content">
-  <div class="kicker">EK 2 · Ayar seçimi</div><a class="ek-back" href="#/sorular">↩ Sorular</a>
-  <h2>Isı haritası ve neden oran 0,70?</h2>
-  <div class="row" style="gap:30px"><div style="width:700px"><img src="img/isi_haritasi.png" alt="F1 ısı haritası" style="width:700px;display:block">
-<div class="cap">F1 ısı haritası: kalibre eşik, oran × N, tüm veri (çerçeve: varsayılan 0,70 / N=2)</div></div>
-<div class="grow"><table class="t" style="font-size:20px"><tr><th>Oran (N=2)</th><th class="num">Genel F1</th><th class="num">En kötü kişi</th></tr><tr><td>0,55</td><td class="num">0,912</td><td class="num">0,795</td></tr><tr><td>0,60</td><td class="num">0,911</td><td class="num">0,849</td></tr><tr><td>0,65</td><td class="num">0,914</td><td class="num">0,856</td></tr><tr class="hl"><td>0,70</td><td class="num">0,905</td><td class="num">0,881</td></tr><tr><td>0,75</td><td class="num">0,890</td><td class="num">0,843</td></tr><tr><td>0,80</td><td class="num">0,846</td><td class="num">0,768</td></tr></table></div></div>
-<div style="margin-top:18px"><ul class="sq" style="font-size:20px"><li>Tüm veride en iyi: 0,55 / N=1, F1 0,920 (test verisinde seçildi, iyimser)</li><li>0,70: genel F1 biraz düşük, en kötü kişi en yüksek (K1 0,881 · K2 0,884 · K3 0,946 · K4 0,922)</li><li>Sabit eşikte en iyi: 0,16 / N=2, F1 0,923; küçük gözlü testte sabit 0,21 hiç kırpma saymadı</li></ul></div>
-  <aside class="notes"><p><b>EK (soru gelirse)</b> · ~3 sn</p><p>Oran × N ızgarası; en kötü kişi.</p></aside>
-</section>
-<section class="content">
-  <div class="kicker">EK 3 · Çapraz doğrulama</div><a class="ek-back" href="#/sorular">↩ Sorular</a>
-  <h2>LOVO ve LOSO ayrıntısı</h2>
-  <div class="row" style="gap:30px"><div style="width:700px"><img src="img/lovo_loso.png" alt="LOVO ve LOSO katları" style="width:640px;display:block">
-<div style="margin-top:14px"><table class="t" style="font-size:20px"><tr><th>Yöntem</th><th class="num">LOVO F1</th><th class="num">LOSO F1</th><th class="num">LOSO en kötü</th></tr><tr class="hl"><td>EAR kalibre</td><td class="num">0,901</td><td class="num">0,892</td><td class="num">0,795 (K2)</td></tr><tr><td>EAR sabit eşik</td><td class="num">0,919</td><td class="num">0,895</td><td class="num">0,720 (K2)</td></tr><tr><td>Haar</td><td class="num">0,290</td><td class="num">0,294</td><td class="num">—</td></tr></table></div></div>
-<div class="grow"><table class="t" style="font-size:19px"><tr><th>LOSO katı</th><th class="num">F1</th><th class="num">Seçilen ayar</th></tr><tr><td>K1 (eb8_01, 02)</td><td class="num">0,868</td><td class="num">0,65 / N=1</td></tr><tr><td>K2 (eb8_03, 04)</td><td class="num">0,795</td><td class="num">0,55 / N=2</td></tr><tr><td>K3 (eb8_08, 09)</td><td class="num">0,959</td><td class="num">0,55 / N=1</td></tr><tr><td>K4 (eb8_10, 11)</td><td class="num">0,949</td><td class="num">0,55 / N=1</td></tr></table>
-<div style="font-size:19px;color:var(--mid);margin-top:16px;line-height:1.35">LOVO'da test kişisinin öbür videosu ayar seçiminde kalır (sızıntı). LOSO'da kişi tümden dışarıda: yeni kullanıcıyı temsil eder. Yalnız tam kırpmalarla LOSO: kalibre 0,913, sabit 0,914, Haar 0,283.</div></div></div>
-  <aside class="notes"><p><b>EK (soru gelirse)</b> · ~2 sn</p><p>Sızıntı ve kat sonuçları.</p></aside>
-</section>
-<section class="content">
-  <div class="kicker">EK 4 · Literatür</div><a class="ek-back" href="#/sorular">↩ Sorular</a>
-  <h2>Soukupová &amp; Čech ile tam karşılaştırma</h2>
-  <table class="t" style="font-size:22px"><tr><th style="width:40%">Yöntem</th><th class="num">Yüz noktası</th><th class="num">P</th><th class="num">R</th><th class="num">F1</th></tr><tr><td>Soukupová: EAR eşik [9, 10]</td><td class="num">Intraface</td><td class="num">0,779</td><td class="num">0,779</td><td class="num">0,779</td></tr><tr class="hl"><td>Soukupová: EAR + SVM [9, 10]</td><td class="num">Intraface</td><td class="num">0,943</td><td class="num">0,962</td><td class="num pk">0,952</td></tr><tr><td>Bizim: EAR sabit eşik (0,16, N=1)</td><td class="num">MediaPipe</td><td class="num">0,893</td><td class="num">0,919</td><td class="num">0,906</td></tr><tr><td>Bizim: EAR kalibre, varsayılan</td><td class="num">MediaPipe</td><td class="num">0,858</td><td class="num">0,931</td><td class="num">0,893</td></tr></table>
-<div style="margin-top:26px"><ul class="sq" style="font-size:20px"><li>Protokol tezden: aralık IoU &gt; 0,2, birebir eşleşme. Bizim ±0,2 s protokolde: 0,918 ve 0,905</li><li>Soukupová eşiği (0,08) test verisinde en iyi F1'e göre seçilmiş; SVM 13 karelik EAR penceresiyle başka veride eğitilmiş</li><li>Tez 394 kırpma sayıyor, biz 408: koşul birebir aynı değil; “makaleyi geçtik” demiyoruz</li></ul></div>
-  <aside class="notes"><p><b>EK (soru gelirse)</b> · ~2 sn</p><p>IoU &gt; 0,2 protokolü.</p></aside>
-</section>
-<section class="content">
-  <div class="kicker">EK 5 · Kalibrasyon süresi</div><a class="ek-back" href="#/sorular">↩ Sorular</a>
-  <h2>Kalibrasyon süresi: 3 s neden yeterli?</h2>
-  <div style="width:880px"><table class="t" style="font-size:22px"><tr><th>Süre</th><th class="num">Varsayılan F1</th><th class="num">LOVO F1</th><th class="num">LOSO F1</th><th class="num">LOSO en kötü kişi</th></tr><tr class="hl"><td>3 s</td><td class="num">0,905</td><td class="num">0,901</td><td class="num">0,892</td><td class="num">0,795</td></tr><tr><td>5 s</td><td class="num">0,907</td><td class="num">0,889</td><td class="num">0,893</td><td class="num">0,828</td></tr><tr><td>10 s</td><td class="num">0,916</td><td class="num">0,904</td><td class="num">0,888</td><td class="num">0,790</td></tr></table></div>
-<div style="margin-top:30px"><ul class="sq" style="font-size:22px"><li>10 s tüm veride F1'i artırıyor ama LOSO'da artırmıyor</li><li>Uzun kalibrasyon ilk sonucu geciktiriyor</li><li>Düzeltme öncesi (süre kamera açılınca başlıyordu): LOSO 0,875, LOVO 0,879</li></ul></div>
-  <aside class="notes"><p><b>EK (soru gelirse)</b> · ~1 sn</p><p>results/calib_sensitivity.csv.</p></aside>
-</section>
-<section class="content">
-  <div class="kicker">EK 6 · Terimler</div><a class="ek-back" href="#/sorular">↩ Sorular</a>
-  <h2>Anahtar terimler: Türkçe – İngilizce</h2>
-  <div class="row" style="gap:30px"><div class="grow"><table class="t" style="font-size:19px"><tr><th style="width:46%">Türkçe</th><th>İngilizce</th></tr><tr><td class="b">Göz kırpma</td><td>Eye blink</td></tr><tr><td class="b">Yüz noktası</td><td>Facial landmark</td></tr><tr><td class="b">Göz en-boy oranı</td><td>Eye Aspect Ratio (EAR)</td></tr><tr><td class="b">Uyarlanır eşikleme</td><td>Adaptive thresholding</td></tr><tr><td class="b">Kırpılmış ortalama</td><td>Trimmed mean</td></tr><tr><td class="b">Durum makinesi</td><td>State machine</td></tr><tr><td class="b">Morfolojik açma</td><td>Morphological opening</td></tr><tr><td class="b">Yüz ifadesi skorları</td><td>Blendshapes</td></tr></table></div><div class="grow"><table class="t" style="font-size:19px"><tr><th style="width:46%">Türkçe</th><th>İngilizce</th></tr><tr><td class="b">Doğru / yanlış pozitif</td><td>True / false positive (TP / FP)</td></tr><tr><td class="b">Yanlış negatif (kaçırma)</td><td>False negative (FN)</td></tr><tr><td class="b">Kesinlik / duyarlılık</td><td>Precision / recall</td></tr><tr><td class="b">Kişi dışarıda bırakma</td><td>Leave-one-subject-out (LOSO)</td></tr><tr><td class="b">Veri sızıntısı</td><td>Data leakage</td></tr><tr><td class="b">Aşırı uyum</td><td>Overfitting</td></tr><tr><td class="b">Canlılık testi</td><td>Liveness detection</td></tr><tr><td class="b">Karşılaştırma tabanı</td><td>Baseline</td></tr></table></div></div>
-  <aside class="notes"><p><b>EK (soru gelirse)</b> · ~1 sn</p><p>Terimlerin İngilizce karşılıkları.</p></aside>
-</section>
-<section class="content">
-  <div class="kicker">EK 7 · Kaynaklar</div><a class="ek-back" href="#/sorular">↩ Sorular</a>
-  <h2>Kaynaklar (IEEE)</h2>
-  <div class="row" style="gap:34px;font-size:16.5px;line-height:1.3;margin-top:-8px"><div class="grow"><p style="margin:0 0 9px">[1] FHWA, “PERCLOS: A valid psychophysiological measure of alertness as assessed by psychomotor vigilance,” Tech Brief FHWA-MCRT-98-006, 1998.</p><p style="margin:0 0 9px">[2] K. Grauman, M. Betke, J. Lombardi, J. Gips, G. R. Bradski, “Communication via eye blinks and eyebrow raises: video-based human-computer interfaces,” Univ. Access Inf. Soc., vol. 2, no. 4, pp. 359–373, 2003.</p><p style="margin:0 0 9px">[3] S. Patel vd., “Effect of visual display unit use on blink rate and tear stability,” Optom. Vis. Sci., vol. 68, no. 11, pp. 888–892, 1991.</p><p style="margin:0 0 9px">[4] G. Pan, L. Sun, Z. Wu, S. Lao, “Eyeblink-based anti-spoofing in face recognition from a generic webcamera,” in Proc. IEEE ICCV, 2007, pp. 1–8.</p><p style="margin:0 0 9px">[5] R. Daza vd., “ALEBk: Feasibility study of attention level estimation via blink detection applied to e-learning,” arXiv:2112.09165, 2021.</p><p style="margin:0 0 9px">[6] P. Viola, M. Jones, “Rapid object detection using a boosted cascade of simple features,” in Proc. IEEE CVPR, 2001.</p><p style="margin:0 0 9px">[7] T. Drutarovsky, A. Fogelton, “Eye blink detection using variance of motion vectors,” in ECCV 2014 Workshops, LNCS vol. 8927, pp. 436–448, 2014.</p><p style="margin:0 0 9px">[8] A. Fogelton, W. Benesova, “Eye blink detection based on motion vectors analysis,” CVIU, vol. 148, pp. 23–33, 2016.</p></div><div class="grow"><p style="margin:0 0 9px">[9] T. Soukupová, J. Čech, “Real-time eye blink detection using facial landmarks,” in Proc. 21st CVWW, 2016.</p><p style="margin:0 0 9px">[10] T. Soukupová, “Eye blink detection using facial landmarks,” Research Report CTU-CMP-2016-05, CTU Prague, 2016.</p><p style="margin:0 0 9px">[11] Y. Kartynnik vd., “Real-time facial surface geometry from monocular video on mobile GPUs,” CVPR Workshops (CV4ARVR), 2019.</p><p style="margin:0 0 9px">[12] A. Ablavatski vd., “Real-time pupil tracking from monocular video for digital puppetry,” arXiv:2006.11341, 2020.</p><p style="margin:0 0 9px">[13] C. Lugaresi vd., “MediaPipe: A framework for building perception pipelines,” arXiv:1906.08172, 2019.</p><p style="margin:0 0 9px">[14] V. Kazemi, J. Sullivan, “One millisecond face alignment with an ensemble of regression trees,” in Proc. IEEE CVPR, 2014.</p><p style="margin:0 0 9px">[15] N. Dalal, B. Triggs, “Histograms of oriented gradients for human detection,” in Proc. IEEE CVPR, 2005.</p><p style="margin:0 0 9px">[16] A. Bhatt, “Blink-to-code: Real-time Morse code communication via eye blink detection and classification,” arXiv:2508.09344, 2025.</p></div></div>
-  <aside class="notes"><p><b>EK (soru gelirse)</b> · ~1 sn</p><p>IEEE biçiminde kaynakça.</p></aside>
-</section>
-<section class="content">
-  <div class="kicker">EK 8 · Test</div><a class="ek-back" href="#/sorular">↩ Sorular</a>
-  <h2>Test kapsamı: 140 test, %95</h2>
-  <div class="row" style="gap:30px"><div class="col" style="width:280px"><div class="stat"><div class="n">140</div><div class="c">otomatik test (pytest)</div></div><div class="stat"><div class="n">%95</div><div class="c">satır kapsamı (src/blink)</div></div></div>
-<div style="width:520px"><table class="t" style="font-size:19px"><tr><th>Modül</th><th class="num">Kapsam</th></tr><tr><td>ear, config, expression, metrics</td><td class="num">%100</td></tr><tr><td>calibration</td><td class="num">%98</td></tr><tr><td>detector</td><td class="num">%97</td></tr><tr><td>baseline_haar</td><td class="num">%96</td></tr><tr><td>labels</td><td class="num">%95</td></tr><tr><td>pipeline</td><td class="num">%94</td></tr><tr><td>landmarks</td><td class="num">%93</td></tr><tr><td>video</td><td class="num">%87</td></tr></table></div>
-<div class="grow"><ul class="sq" style="font-size:21px"><li>EAR, durum makinesi</li><li>Eşleştirme, P/R/F1</li><li>Uç durumlar</li><li>Arayüz (AppTest)</li></ul></div></div>
-  <aside class="notes"><p><b>EK (soru gelirse)</b> · ~1 sn</p><p>pytest + pytest-cov.</p></aside>
-</section>
-
+<!--/ANA-->
 
 </div></div>
 
@@ -736,6 +658,7 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
   var seq = [0,0,1,0,0,1,1,1,1,1,0,0,0,1,0,1,1,1,0,0];
   var noise = [2, 13];
   var m = document.getElementById('morph');
+  if (m) {
   function rowHtml(label, isOut) {
     var h = '<div class="rl">' + label + '</div>';
     seq.forEach(function (v, i) {
@@ -744,7 +667,7 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     });
     return h;
   }
-  m.innerHTML = rowHtml('ham', false) + rowHtml('N = 2', true);
+  m.innerHTML = rowHtml('ham', false) + rowHtml('sonuç', true);
   noise.forEach(function (i) {
     var t = document.createElement('div');
     t.className = 'tag';
@@ -754,6 +677,7 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     t.style.top = '60px';
     m.appendChild(t);
   });
+  }
 
   // Slayt 5: göz kapanıyor, EAR 0,33 → 0,05 (gerçek geometri: EAR = 2·dikey / (2·yatay)).
   var W = 380, X0 = 40, CY = 135, K = Math.sin(Math.PI / 3);
@@ -781,11 +705,12 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     });
     document.getElementById('eye-pts').innerHTML = g;
     var e = earFromH(h);
-    document.getElementById('eye-val').textContent = 'EAR = ' + e.toFixed(2).replace('.', ',');
-    document.getElementById('eye-state').textContent = e > 0.2 ? 'Açık göz' : (e < 0.07 ? 'Kapalı göz' : 'Kapanıyor…');
+    document.getElementById('eye-bar').setAttribute('width', (140 * Math.min(e / 0.35, 1)).toFixed(1));
+    document.getElementById('eye-state').textContent = e > 0.2 ? 'Açık göz: EAR büyük' : (e < 0.07 ? 'Kapalı göz: EAR küçük' : 'Kapanıyor…');
   }
   var H_OPEN = hFromEar(0.33), H_CLOSED = hFromEar(0.05), eyeRun = 0;
-  eyeAt(H_OPEN);
+  var hasEye = !!document.getElementById('eye');
+  if (hasEye) eyeAt(H_OPEN);
   function playEye() {
     var run = ++eyeRun, t0 = null, D = 1500, WAIT = 700;
     eyeAt(H_OPEN);
@@ -799,19 +724,21 @@ pre.code .ln.on{background:var(--pink-l);border-left-color:var(--pink)}
     }
     requestAnimationFrame(step);
   }
-  document.getElementById('eye').addEventListener('click', function (ev) { ev.stopPropagation(); playEye(); });
+  if (hasEye) document.getElementById('eye').addEventListener('click', function (ev) { ev.stopPropagation(); playEye(); });
 
   // Slayt 13: sayılar 0'dan hedefe sayar.
   function countUp(sec) {
     sec.querySelectorAll('[data-count]').forEach(function (el) {
       var target = parseFloat(el.dataset.count.replace(',', '.')), t0 = null, D = 1300;
+      var pre = el.dataset.pre || '', dec = parseInt(el.dataset.dec || '2', 10);
+      function fmt(v) { return pre + v.toFixed(dec).replace('.', ','); }
       function step(ts) {
         if (t0 === null) t0 = ts;
         var t = Math.min((ts - t0) / D, 1), k = 1 - Math.pow(1 - t, 3);
-        el.textContent = (target * k).toFixed(3).replace('.', ',');
+        el.textContent = fmt(target * k);
         if (t < 1) requestAnimationFrame(step);
       }
-      el.textContent = '0,000';
+      el.textContent = fmt(0);
       requestAnimationFrame(step);
     });
   }
